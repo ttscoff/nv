@@ -1,3 +1,10 @@
+nvALT 3.0.50 (144)
+-------------------------
+
+#### FIXED
+
+- **Printed previews** no longer cut off the bottoms of lines that cross a page break in the default theme
+
 nvALT 3.0.49 (144)
 -------------------------
 
