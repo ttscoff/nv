@@ -79,7 +79,9 @@ dd {
 	position: relative
 }
 #contentdiv {
-	position: relative;
+	/* Not relative: WebKit clips a positioned layer at each page break, which cut the
+	   bottoms of lines that crossed the break when printing. */
+	position: static;
 	background: transparent;
 	color: #303030;
 	text-indent: 0px;
