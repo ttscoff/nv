@@ -896,9 +896,8 @@ terminateApp:
 //
 - (void)deleteAlertDidEnd:(NSAlert *)alert returnCode:(NSInteger)returnCode contextInfo:(NSIndexSet *)contextInfo {
     if ((returnCode == NSAlertFirstButtonReturn)&&(contextInfo!=nil)&&([contextInfo count]>0)) {
-//        NSLog(@"gonna delete:%@",contextInfo);
-        
-//        NSIndexSet *indexes=(NSIndexSet *)contextInfo;
+        if ([[alert suppressionButton] state] == NSOnState)
+            [prefsController setConfirmNoteDeletion:NO sender:self];
         [notationController removeNotesAtIndexes:contextInfo];
     }
     [contextInfo release];
@@ -947,14 +946,19 @@ terminateApp:
             [alert addButtonWithTitle:NSLocalizedString(@"Delete", @"name of delete button")];
             [alert addButtonWithTitle:NSLocalizedString(@"Cancel", @"name of cancel button")];
             [alert setShowsSuppressionButton:YES];
+            [[alert suppressionButton] setTitle:NSLocalizedString(@"Don't Ask Again", @"delete confirmation suppression checkbox")];
             if (IsMavericksOrLater) {
+                /* Keep the alert until the sheet finishes so the suppression
+                   checkbox can still be read. Releasing it here left Don't Ask
+                   Again with nowhere to write. */
                 [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse returnCode) {
                     if (returnCode == NSAlertFirstButtonReturn) {
+                        if ([[alert suppressionButton] state] == NSOnState)
+                            [prefsController setConfirmNoteDeletion:NO sender:self];
                         [notationController removeNotesAtIndexes:indexes];
                     }
+                    [alert release];
                 }];
-                [alert release];
-                    
             }else{
                 [indexes retain];
                 [alert beginSheetModalForWindow:window modalDelegate:self didEndSelector:@selector(deleteAlertDidEnd:returnCode:contextInfo:) contextInfo:indexes];
