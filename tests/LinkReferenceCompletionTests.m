@@ -111,6 +111,21 @@ int main(int argc, const char *argv[]) {
 	expectTrue(contextAtEnd([doc stringByAppendingString:@"\nRead [more][spec]"]).kind == NVLinkCompletionNone, "a closed usage does not complete");
 	expectTrue(NVLinkCompletionContextAtLocation(@"[[Chicago", 9).kind == NVLinkCompletionNone, "wiki link is not a reference");
 
+	NSRange wikiOpen = NVWikiLinkCompletionRangeAtLocation(@"[[", 2);
+	expectTrue(wikiOpen.location == 2 && wikiOpen.length == 0, "empty wiki title at caret");
+	NSRange wikiTitle = NVWikiLinkCompletionRangeAtLocation(@"See [[Chi", 9);
+	expectTrue(wikiTitle.location == 6 && wikiTitle.length == 3, "wiki title after opener");
+	expectEqual([@"See [[Chi" substringWithRange:wikiTitle], @"Chi", "wiki title text");
+	NSRange wikiPaired = NVWikiLinkCompletionRangeAtLocation(@"[[Chi]]", 5);
+	expectTrue(wikiPaired.location == 2 && wikiPaired.length == 3, "wiki title before auto-paired closers");
+	expectTrue(NVWikiLinkCompletionRangeAtLocation(@"[[ Chi", 6).location == NSNotFound, "leading space is not a wiki title");
+	expectTrue(NVWikiLinkCompletionRangeAtLocation(@"no link", 7).location == NSNotFound, "plain text is not a wiki title");
+	expectTrue(NVWikiLinkCompletionRangeAtLocation(@"[[foo|bar", 9).location == NSNotFound, "wiki alias pipe ends the title");
+	NSString *priorEdit = @"Older line\n[[New";
+	NSRange wikiAfterEdit = NVWikiLinkCompletionRangeAtLocation(priorEdit, [priorEdit length]);
+	expectTrue(wikiAfterEdit.location == [@"Older line\n[[" length] && wikiAfterEdit.length == 3,
+			   "wiki range ignores earlier lines");
+
 	NSString *folded = @"[Foo   Bar][]\n[foo bar]: https://example.com";
 	expectLabels(labelsAtEnd([folded stringByAppendingString:@"\n["]), [NSArray array], "normalized id is already defined");
 

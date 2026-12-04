@@ -218,6 +218,36 @@ static BOOL NVRangeIsInside(NSRange range, NSUInteger length) {
 	return range.location != NSNotFound && NSMaxRange(range) <= length;
 }
 
+NSRange NVWikiLinkCompletionRangeAtLocation(NSString *document, NSUInteger location) {
+	if (!document || location > [document length])
+		return NSMakeRange(NSNotFound, 0);
+
+	NSRange lineRange = NVLinePrefixRange(document, location);
+	if (location < lineRange.location + 2)
+		return NSMakeRange(NSNotFound, 0);
+
+	NSRange search = NSMakeRange(lineRange.location, location - lineRange.location);
+	NSRange open = [document rangeOfString:@"[[" options:NSBackwardsSearch | NSLiteralSearch range:search];
+	if (open.location == NSNotFound)
+		return NSMakeRange(NSNotFound, 0);
+
+	NSUInteger titleStart = open.location + 2;
+	if (titleStart > location)
+		return NSMakeRange(NSNotFound, 0);
+
+	NSRange title = NSMakeRange(titleStart, location - titleStart);
+	if (title.length && [[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:[document characterAtIndex:titleStart]])
+		return NSMakeRange(NSNotFound, 0);
+
+	NSUInteger index;
+	for (index = titleStart; index < location; index++) {
+		unichar character = [document characterAtIndex:index];
+		if (character == '[' || character == ']' || character == '|' || character == '#')
+			return NSMakeRange(NSNotFound, 0);
+	}
+	return title;
+}
+
 NVLinkCompletionContext NVLinkCompletionContextAtLocation(NSString *document, NSUInteger location) {
 	NVLinkCompletionContext context;
 	context.kind = NVLinkCompletionNone;

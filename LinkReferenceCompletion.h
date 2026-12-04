@@ -21,6 +21,11 @@ typedef struct {
 // can handle it. Ids inside fenced code are ignored.
 NVLinkCompletionContext NVLinkCompletionContextAtLocation(NSString *document, NSUInteger location);
 
+// Partial title inside an open [[ wiki link ending at location. Searches only
+// the current line so note-title completion does not depend on a prior edit's
+// changedRange. NSNotFound when location is not inside an open wiki title.
+NSRange NVWikiLinkCompletionRangeAtLocation(NSString *document, NSUInteger location);
+
 // Definitions for a usage, or unpaired usage ids for a definition. Matched by
 // case-insensitive substring and sorted case-insensitively. Empty when none.
 NSArray *NVLinkCompletionCandidates(NSString *document, NVLinkCompletionKind kind, NSString *query);

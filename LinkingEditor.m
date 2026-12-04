@@ -541,6 +541,16 @@ CGFloat _perceptualColorDifference(NSColor*a, NSColor*b) {
 	markdownHighlightSuppressed = NO;
 	markdownHighlightCoversAll = YES;
 	markdownHighlightDirty = NSMakeRange(NSNotFound, 0);
+	/* setAttributedString on note switch skips shouldChangeText, so these can
+	   stay stuck from the previous note until relaunch (#619). */
+	wasDeleting = NO;
+	isAutocompleting = NO;
+	changedRange = NSMakeRange(0, 0);
+	completionColoredRange = NSMakeRange(NSNotFound, 0);
+	if (completionSelectionColored) {
+		completionSelectionColored = NO;
+		[self nv_restoreSelectedTextAttributes];
+	}
 	NSLayoutManager *layout = [self layoutManager];
 	NSUInteger length = [[self string] length];
 	if (layout && length)
@@ -2635,37 +2645,16 @@ static NSColor *NVBlendColors(NSColor *first, NSColor *second, CGFloat fraction,
 - (NSRange)rangeForUserCompletion {
 	NSRange selection = [self selectedRange];
 	NSString *document = [self string];
-	if (selection.length == 0 && selection.location <= [document length]) {
-		NVLinkCompletionContext context = NVLinkCompletionContextAtLocation(document, selection.location);
-		if (context.kind != NVLinkCompletionNone && context.range.location != NSNotFound && NSMaxRange(context.range) <= [document length])
-			return context.range;
-	}
+	if (selection.length != 0 || selection.location > [document length])
+		return NSMakeRange(NSNotFound, 0);
 
-	NSRange completionRange = [super rangeForUserCompletion];
-	//NSLog(@"completionRange: %@", [[self string] substringWithRange:completionRange]);
-	
-	
-	//problem: changedRange.location was 201, but completionRange.location was 195
-	NSRange beginLineRange = NSMakeRange(changedRange.location, completionRange.location - changedRange.location);
-	if (beginLineRange.length > changedRange.length)
-		goto cancelCompetion;
-	
-	NSRange backRange = [[self string] rangeOfString:@"[[" options:NSBackwardsSearch | NSLiteralSearch range:beginLineRange];
-	if (backRange.location == NSNotFound)
-		goto cancelCompetion;
-	
-	backRange.location += 2;
-	backRange.length = completionRange.length + (completionRange.location - backRange.location);
+	NVLinkCompletionContext context = NVLinkCompletionContextAtLocation(document, selection.location);
+	if (context.kind != NVLinkCompletionNone && context.range.location != NSNotFound && NSMaxRange(context.range) <= [document length])
+		return context.range;
 
-	if ([[NSCharacterSet whitespaceAndNewlineCharacterSet] characterIsMember:[[self string] characterAtIndex:backRange.location]])
-		goto cancelCompetion;
-	
-	if ([[self string] rangeOfString:@"]]" options:NSLiteralSearch range:backRange].location != NSNotFound)
-		goto cancelCompetion;
-		
-	return backRange;
-cancelCompetion:
-	return NSMakeRange(NSNotFound, 0);
+	/* Wiki titles used to be derived from changedRange. When that range and the
+	   caret disagreed, completion cancelled with no popup until relaunch. */
+	return NVWikiLinkCompletionRangeAtLocation(document, selection.location);
 }
 
 static BOOL NVIsLinkBracket(unichar character) {

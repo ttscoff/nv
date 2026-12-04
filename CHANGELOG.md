@@ -1,3 +1,10 @@
+nvALT 3.0.51 (144)
+-------------------------
+
+#### FIXED
+
+- Checking **Don't Ask Again** on the delete confirmation turns off future delete prompts
+
 nvALT 3.0.50 (144)
 -------------------------
 
