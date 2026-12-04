@@ -1,3 +1,11 @@
+nvALT 3.0.52 (144)
+-------------------------
+
+#### FIXED
+
+- Checking **Don't Ask Again** on the delete confirmation turns off future delete prompts
+- **Suggest titles for note-links** keeps working after switching notes instead of dying until relaunch
+
 nvALT 3.0.51 (144)
 -------------------------
 
