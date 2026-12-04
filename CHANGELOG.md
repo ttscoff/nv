@@ -1,3 +1,10 @@
+nvALT 3.0.53 (144)
+-------------------------
+
+#### FIXED
+
+- **Body Font** and **List Font** samples stay readable in Dark Mode by using system label and background colors
+
 nvALT 3.0.52 (144)
 -------------------------
 
