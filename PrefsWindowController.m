@@ -151,6 +151,18 @@
 	return NSFontPanelSizeModeMask | NSFontPanelCollectionModeMask;
 }
 
+static void NVStyleFontSampleField(NSTextField *field) {
+	/* Follow system Light/Dark colors instead of hardcoding black-on-white (#621). */
+	if (!field)
+		return;
+	[field setAppearance:nil];
+	[field setDrawsBackground:YES];
+	[field setBackgroundColor:[NSColor textBackgroundColor]];
+	[[field cell] setBackgroundColor:[NSColor textBackgroundColor]];
+	[[field cell] setDrawsBackground:YES];
+	[[field cell] setTextColor:[NSColor labelColor]];
+}
+
 - (void)previewNoteBodyFont {
 
 	if (!centerStyle) {
@@ -164,12 +176,14 @@
         lh=floorf(27.0-((27.0-lh)/2));
     }
     [centerStyle setMaximumLineHeight:lh];
+	NSColor *ink = [NSColor labelColor];
 	NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:font ? font : [NSFont systemFontOfSize:12.0],
-		NSFontAttributeName, [NSColor blackColor], NSForegroundColorAttributeName, centerStyle, NSParagraphStyleAttributeName, nil];
+		NSFontAttributeName, ink, NSForegroundColorAttributeName, centerStyle, NSParagraphStyleAttributeName, nil];
 
 	NSString *fontNameAndSize = font ? [NSString stringWithFormat:@"%@ %g", [font displayName], [font pointSize]] : @"Unknown";
 	NSAttributedString *attributedString = [[NSAttributedString alloc] initWithString:fontNameAndSize attributes:attributes];
-	
+
+	NVStyleFontSampleField(bodyTextFontField);
 	[[bodyTextFontField cell] setAttributedStringValue:attributedString];
     [bodyTextFontField updateCell:[bodyTextFontField cell]];
 	
@@ -187,9 +201,10 @@
 
 	NSFont *listFont = [prefsController tableFont];
 	if (listTextFontField && listFont) {
-		NSDictionary *listAttributes = [NSDictionary dictionaryWithObjectsAndKeys:listFont, NSFontAttributeName, [NSColor blackColor], NSForegroundColorAttributeName, centerStyle, NSParagraphStyleAttributeName, nil];
+		NSDictionary *listAttributes = [NSDictionary dictionaryWithObjectsAndKeys:listFont, NSFontAttributeName, ink, NSForegroundColorAttributeName, centerStyle, NSParagraphStyleAttributeName, nil];
 		NSString *listName = [NSString stringWithFormat:@"%@ %g", [listFont displayName], [listFont pointSize]];
 		NSAttributedString *listSample = [[NSAttributedString alloc] initWithString:listName attributes:listAttributes];
+		NVStyleFontSampleField(listTextFontField);
 		[[listTextFontField cell] setAttributedStringValue:listSample];
 		[listSample release];
 	}
@@ -315,10 +330,10 @@
 	[preview setEditable:NO];
 	[preview setSelectable:NO];
 	[preview setBezeled:YES];
-	[preview setDrawsBackground:YES];
 	[preview setAlignment:NSTextAlignmentCenter];
 	[preview setTag:7303];
 	[preview setAutoresizingMask:[bodyTextFontField autoresizingMask]];
+	NVStyleFontSampleField(preview);
 	[fontsColorsView addSubview:preview];
 	listTextFontField = preview;
 	[preview release];
