@@ -959,6 +959,44 @@ static void NVStyleFontSampleField(NSTextField *field) {
 	[prefsController setConfirmNoteDeletion:[confirmDeletionButton state] sender:self];
 }
 
+- (IBAction)changedPreserveFileIdentityWhenSaving:(id)sender {
+	[prefsController setPreserveFileIdentityWhenSaving:[(NSButton *)sender state] sender:self];
+}
+
+- (void)addPreserveFileIdentityControl {
+	if (!databaseView || [databaseView viewWithTag:7340])
+		return;
+	NSView *notationPane = notationPrefsView;
+	if (!notationPane || [notationPane superview] != databaseView)
+		return;
+	CGFloat row = 28.0;
+	NSRect paneFrame = [notationPane frame];
+	if (NSHeight(paneFrame) <= row + 40.0)
+		return;
+	paneFrame.size.height -= row;
+	[notationPane setFrame:paneFrame];
+	for (NSView *child in [notationPane subviews]) {
+		NSRect childFrame = [child frame];
+		childFrame.size.height = NSHeight(paneFrame);
+		childFrame.origin.y = 0;
+		[child setFrame:childFrame];
+		[child setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+	}
+
+	NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(18, NSMaxY(paneFrame) + 6.0, 332, 18)];
+	[button setButtonType:NSButtonTypeSwitch];
+	[button setTitle:NSLocalizedString(@"Preserve file identity when saving", @"Notes settings checkbox")];
+	[button setToolTip:NSLocalizedString(@"Keeps bookmarks, aliases, and extended attributes on note files across saves. A crash during save can leave a note file partly written; the text remains in nvALT's database. The Notes & Settings database is always saved atomically.", @"Notes settings checkbox tooltip")];
+	[button setFont:[NSFont systemFontOfSize:[NSFont systemFontSize]]];
+	[button setTag:7340];
+	[button setTarget:self];
+	[button setAction:@selector(changedPreserveFileIdentityWhenSaving:)];
+	[button setState:[prefsController preserveFileIdentityWhenSaving]];
+	[button setAutoresizingMask:NSViewMaxYMargin | NSViewMaxXMargin];
+	[databaseView addSubview:button];
+	[button release];
+}
+
 - (IBAction)changedNotesFolderLocation:(id)sender {
     NVLogInfo(@"Changed notes folder menu");
 }
@@ -1170,7 +1208,7 @@ static void NVStyleFontSampleField(NSTextField *field) {
 - (NSView*)databaseView {
     if (![notationPrefsView subviews] || ![[notationPrefsView subviews] count])
 		[notationPrefsView addSubview:[[self notationPrefsViewController] view]];
-	
+	[self addPreserveFileIdentityControl];
     return databaseView;
 }
 

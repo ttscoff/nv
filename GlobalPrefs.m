@@ -103,6 +103,7 @@ static NSString *MarkdownListMarkerKey = @"MarkdownListMarker";
 static NSString *UsesMarkdownCompletions = @"UsesMarkdownCompletions";
 static NSString *UseFinderTagsKey = @"UseFinderTags";
 static NSString *UseSmartInsertDeleteKey = @"UseSmartInsertDelete";
+static NSString *PreserveFileIdentityWhenSavingKey = @"PreserveFileIdentityWhenSaving";
 //static NSString *PasteClipboardOnNewNoteKey = @"PasteClipboardOnNewNote";
 
 //these 4 strings manually localized
@@ -151,6 +152,7 @@ static void sendCallbacksForGlobalPrefs(GlobalPrefs* self, SEL selector, id orig
 			[NSNumber numberWithBool:YES], TabKeyIndentsKey,
 			[NSNumber numberWithBool:YES], EnterInListRenamesNoteKey,
 			[NSNumber numberWithBool:YES], ConfirmNoteDeletionKey,
+			[NSNumber numberWithBool:NO], PreserveFileIdentityWhenSavingKey,
 			[NSNumber numberWithBool:YES], LogErrorsAndWarningsKey,
 			[NSNumber numberWithBool:NO], LogAllDiagnosticMessagesKey,
 			[NSNumber numberWithBool:YES], CheckSpellingInNoteBodyKey, 
@@ -391,6 +393,15 @@ static void sendCallbacksForGlobalPrefs(GlobalPrefs* self, SEL selector, id orig
 }
 - (BOOL)confirmNoteDeletion {
     return [defaults boolForKey:ConfirmNoteDeletionKey];
+}
+
+- (void)setPreserveFileIdentityWhenSaving:(BOOL)value sender:(id)sender {
+	[defaults setBool:value forKey:PreserveFileIdentityWhenSavingKey];
+	SEND_CALLBACKS();
+}
+
+- (BOOL)preserveFileIdentityWhenSaving {
+	return [defaults boolForKey:PreserveFileIdentityWhenSavingKey];
 }
 
 - (void)setLogsErrorsAndWarnings:(BOOL)value sender:(id)sender {

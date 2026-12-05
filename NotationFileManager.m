@@ -550,6 +550,23 @@ terminate:
 - (OSStatus)storeDataAtomicallyInNotesDirectory:(NSData*)data withName:(NSString*)filename destinationRef:(FSRef*)destRef 
 							 verifyWithSelector:(SEL)verificationSel verificationDelegate:(id)verifyDelegate {
     OSStatus err = noErr;
+
+	/* Write note files into the existing inode so bookmarks and xattrs survive
+	   saves. The Notes & Settings database still uses the atomic path below. */
+	if (!verifyDelegate && !verificationSel && [[GlobalPrefs defaultPrefs] preserveFileIdentityWhenSaving]) {
+		BOOL ownedInPlace = NO;
+		if (IsZeros(destRef, sizeof(FSRef)) || [self fileInNotesDirectory:destRef isOwnedByUs:&ownedInPlace hasCatalogInfo:NULL] != noErr || !ownedInPlace) {
+			if ((err = [self createFileIfNotPresentInNotesDirectory:destRef forFilename:filename fileWasCreated:nil]) != noErr) {
+				NVLogError(@"error creating or getting fsref for file %@: %d", filename, err);
+				return err;
+			}
+		}
+		const void *bytes = [data length] ? [data bytes] : "";
+		if ((err = FSRefWriteData(destRef, BlockSizeForNotation(self), [data length], bytes, pleaseCacheMask, true)) != noErr) {
+			NVLogError(@"error writing note file %@ in place: %d", filename, err);
+		}
+		return err;
+	}
     	
 	FSRef tempFileRef;
     if ((err = CreateTemporaryFile(&noteDirectoryRef, &tempFileRef)) != noErr) {

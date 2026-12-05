@@ -79,6 +79,7 @@
 - (IBAction)changedNoteBodyLineHeight:(id)sender;
 - (void)syncNoteBodyLineHeightControls;
 - (IBAction)changedNoteDeletion:(id)sender;
+- (IBAction)changedPreserveFileIdentityWhenSaving:(id)sender;
 - (IBAction)changedNotesFolderLocation:(id)sender;
 - (IBAction)changedQuitBehavior:(id)sender;
 - (IBAction)changedSpellChecking:(id)sender;
