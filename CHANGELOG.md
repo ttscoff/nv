@@ -1,3 +1,11 @@
+nvALT 3.0.54 (144)
+-------------------------
+
+#### FIXED
+
+- Active **IME composition** is no longer wiped when a notes-folder rescan reloads the open note
+- **Body Font** and **List Font** samples stay readable in Dark Mode by using system label and background colors
+
 nvALT 3.0.53 (144)
 -------------------------
 
