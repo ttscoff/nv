@@ -2419,6 +2419,10 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 	[[prefsController bookmarksController] updateBookmarksUI];
 }
 
+- (BOOL)isComposingInNote:(NoteObject *)note {
+	return note == currentNote && [textView hasMarkedText];
+}
+
 - (void)contentsUpdatedForNote:(NoteObject*)aNoteObject {
 	if (aNoteObject == currentNote) {
 		NSString *shown = [textView string];
