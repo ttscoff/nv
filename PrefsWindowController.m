@@ -966,24 +966,26 @@ static void NVStyleFontSampleField(NSTextField *field) {
 - (void)addPreserveFileIdentityControl {
 	if (!databaseView || [databaseView viewWithTag:7340])
 		return;
-	NSView *notationPane = notationPrefsView;
-	if (!notationPane || [notationPane superview] != databaseView)
+	if (!notationPrefsView || [notationPrefsView superview] != databaseView)
 		return;
+
+	/* Leave the Notation prefs pane alone; shrinking it scrambled the
+	   Synchronization/Storage/Security tabs. Grow the Notes page and park
+	   the checkbox between the folder row and that pane. */
 	CGFloat row = 28.0;
-	NSRect paneFrame = [notationPane frame];
-	if (NSHeight(paneFrame) <= row + 40.0)
-		return;
-	paneFrame.size.height -= row;
-	[notationPane setFrame:paneFrame];
-	for (NSView *child in [notationPane subviews]) {
-		NSRect childFrame = [child frame];
-		childFrame.size.height = NSHeight(paneFrame);
-		childFrame.origin.y = 0;
-		[child setFrame:childFrame];
-		[child setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+	NSRect viewFrame = [databaseView frame];
+	viewFrame.size.height += row;
+	[databaseView setFrame:viewFrame];
+
+	for (NSView *subview in [databaseView subviews]) {
+		if (subview == notationPrefsView)
+			continue;
+		NSRect frame = [subview frame];
+		frame.origin.y += row;
+		[subview setFrame:frame];
 	}
 
-	NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(18, NSMaxY(paneFrame) + 6.0, 332, 18)];
+	NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(18, NSMaxY([notationPrefsView frame]) + 6.0, 332, 18)];
 	[button setButtonType:NSButtonTypeSwitch];
 	[button setTitle:NSLocalizedString(@"Preserve file identity when saving", @"Notes settings checkbox")];
 	[button setToolTip:NSLocalizedString(@"Keeps bookmarks, aliases, and extended attributes on note files across saves. A crash during save can leave a note file partly written; the text remains in nvALT's database. The Notes & Settings database is always saved atomically.", @"Notes settings checkbox tooltip")];
