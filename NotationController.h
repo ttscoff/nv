@@ -215,6 +215,7 @@ enum { NVDefaultReveal = 0, NVDoNotChangeScrollPosition = 1, NVOrderFrontWindow 
 - (void)notation:(NotationController*)notation revealNote:(NoteObject*)note options:(NSUInteger)opts;
 - (void)notation:(NotationController*)notation revealNotes:(NSArray*)notes;
 
+- (BOOL)isComposingInNote:(NoteObject *)note;
 - (void)contentsUpdatedForNote:(NoteObject*)aNoteObject;
 - (void)titleUpdatedForNote:(NoteObject*)aNoteObject;
 - (void)rowShouldUpdate:(NSInteger)affectedRow;
