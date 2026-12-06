@@ -1,3 +1,14 @@
+nvALT 3.0.55 (144)
+-------------------------
+
+#### NEW
+
+- **Preserve file identity when saving** writes notes in place so bookmarks, aliases, and extended attributes survive saves
+
+#### FIXED
+
+- **Preserve file identity when saving** no longer scrambles the Notes Synchronization, Storage, and Security tabs
+
 nvALT 3.0.54 (144)
 -------------------------
 
