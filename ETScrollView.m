@@ -23,13 +23,17 @@
         return;
     NSRect column = [clip frame];
     NSRect bounds = [self bounds];
+    /* Paint gutters only beside the clip view. Full-height fills covered the
+       in-note find bar when the note column was width-limited (#wide window). */
+    CGFloat gutterMinY = NSMinY(column);
+    CGFloat gutterHeight = NSHeight(column);
     [chrome setFill];
-    if (NSMinX(column) > NSMinX(bounds) + 0.5) {
-        NSRect left = NSMakeRect(NSMinX(bounds), NSMinY(bounds), NSMinX(column) - NSMinX(bounds), NSHeight(bounds));
+    if (NSMinX(column) > NSMinX(bounds) + 0.5 && gutterHeight > 0.5) {
+        NSRect left = NSMakeRect(NSMinX(bounds), gutterMinY, NSMinX(column) - NSMinX(bounds), gutterHeight);
         NSRectFillUsingOperation(NSIntersectionRect(left, dirtyRect), NSCompositingOperationSourceOver);
     }
-    if (NSMaxX(column) < NSMaxX(bounds) - 0.5) {
-        NSRect right = NSMakeRect(NSMaxX(column), NSMinY(bounds), NSMaxX(bounds) - NSMaxX(column), NSHeight(bounds));
+    if (NSMaxX(column) < NSMaxX(bounds) - 0.5 && gutterHeight > 0.5) {
+        NSRect right = NSMakeRect(NSMaxX(column), gutterMinY, NSMaxX(bounds) - NSMaxX(column), gutterHeight);
         /* The vertical scroller lives in this strip. Filling it paints the
            window color over the bar a moment after the bar appears. */
         NSScroller *scroller = [scrollView verticalScroller];
@@ -109,9 +113,15 @@
     }
     [nvChromeMargin setFrame:[self bounds]];
     /* Below the clip view still ends up above the scroller, so the gutter
-       fill covers the bar. Keep the margin behind the scroller. */
+       fill covers the bar. Keep the margin behind the scroller. Raise the
+       find bar above the gutter so wide-window paper margins cannot hide it. */
     NSView *below = [self verticalScroller] ?: [self contentView];
     [self addSubview:nvChromeMargin positioned:NSWindowBelow relativeTo:below];
+    if ([self respondsToSelector:@selector(findBarView)]) {
+        NSView *findBar = [self findBarView];
+        if (findBar && [findBar superview] == self)
+            [self addSubview:findBar positioned:NSWindowAbove relativeTo:nvChromeMargin];
+    }
     [nvChromeMargin setNeedsDisplay:YES];
     [[self verticalScroller] setNeedsDisplay:YES];
     installingChromeMargin = NO;
