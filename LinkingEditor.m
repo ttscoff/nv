@@ -4551,39 +4551,53 @@ static BOOL NVBulletMarker(NSString *line, NSUInteger contentLength, NSUInteger 
     return beforeString;
 }
 
-/* The find bar keeps a light field. A dark window, or the note's light text
-   color, otherwise draws the search string white on white. */
-static void NVStyleFindBarControl(NSView *view, NSColor *textColor, NSAppearance *aqua) {
-	NSAppearance *current = [view appearance];
-	if (!current || ![[current name] isEqualToString:NSAppearanceNameAqua])
-		[view setAppearance:aqua];
+/* Editable find/replace fields stay light with dark ink so typed text is not
+   white on white. Buttons and labels follow the window chrome so Done / arrows /
+   Replace stay readable on a dark bar. */
+static void NVStyleFindBarFieldEditor(NSTextView *editor, NSColor *textColor, NSAppearance *aqua) {
+	[editor setAppearance:aqua];
+	[editor setUsesAdaptiveColorMappingForDarkAppearance:NO];
+	[editor setTextColor:textColor];
+	[editor setInsertionPointColor:textColor];
+	NSTextStorage *storage = [editor textStorage];
+	if ([storage length]) {
+		[storage beginEditing];
+		[storage addAttribute:NSForegroundColorAttributeName value:textColor range:NSMakeRange(0, [storage length])];
+		[storage endEditing];
+	}
+	NSMutableDictionary *typing = [[editor typingAttributes] mutableCopy];
+	if (!typing)
+		typing = [[NSMutableDictionary alloc] init];
+	[typing setObject:textColor forKey:NSForegroundColorAttributeName];
+	[editor setTypingAttributes:typing];
+	[typing release];
+}
+
+static void NVStyleFindBarControl(NSView *view, NSColor *fieldTextColor, NSAppearance *aqua, NSAppearance *chromeAppearance) {
 	if ([view isKindOfClass:[NSTextField class]]) {
 		NSTextField *field = (NSTextField *)view;
-		[field setTextColor:textColor];
-		[[field cell] setTextColor:textColor];
-		NSText *editor = [field currentEditor];
-		if ([editor isKindOfClass:[NSTextView class]])
-			NVStyleFindBarControl(editor, textColor, aqua);
-	} else if ([view isKindOfClass:[NSTextView class]]) {
-		NSTextView *editor = (NSTextView *)view;
-		[editor setUsesAdaptiveColorMappingForDarkAppearance:NO];
-		[editor setTextColor:textColor];
-		[editor setInsertionPointColor:textColor];
-		NSTextStorage *storage = [editor textStorage];
-		if ([storage length]) {
-			[storage beginEditing];
-			[storage addAttribute:NSForegroundColorAttributeName value:textColor range:NSMakeRange(0, [storage length])];
-			[storage endEditing];
+		if ([field isEditable]) {
+			[field setAppearance:aqua];
+			[field setTextColor:fieldTextColor];
+			[[field cell] setTextColor:fieldTextColor];
+			NSText *editor = [field currentEditor];
+			if ([editor isKindOfClass:[NSTextView class]])
+				NVStyleFindBarFieldEditor((NSTextView *)editor, fieldTextColor, aqua);
+		} else {
+			[field setAppearance:chromeAppearance];
+			NSColor *label = [NSColor labelColor];
+			[field setTextColor:label];
+			[[field cell] setTextColor:label];
 		}
-		NSMutableDictionary *typing = [[editor typingAttributes] mutableCopy];
-		if (!typing)
-			typing = [[NSMutableDictionary alloc] init];
-		[typing setObject:textColor forKey:NSForegroundColorAttributeName];
-		[editor setTypingAttributes:typing];
-		[typing release];
+	} else if ([view isKindOfClass:[NSTextView class]]) {
+		NVStyleFindBarFieldEditor((NSTextView *)view, fieldTextColor, aqua);
+	} else if ([view isKindOfClass:[NSButton class]] || [view isKindOfClass:[NSSegmentedControl class]]) {
+		[view setAppearance:chromeAppearance];
+		if ([view respondsToSelector:@selector(setContentTintColor:)])
+			[(id)view setContentTintColor:[NSColor labelColor]];
 	}
 	for (NSView *subview in [view subviews])
-		NVStyleFindBarControl(subview, textColor, aqua);
+		NVStyleFindBarControl(subview, fieldTextColor, aqua, chromeAppearance);
 }
 
 - (void)nv_styleFindBar {
@@ -4593,8 +4607,14 @@ static void NVStyleFindBarControl(NSView *view, NSColor *textColor, NSAppearance
 	NSView *bar = [scroll findBarView];
 	if (!bar)
 		return;
-	NSColor *textColor = [NSColor colorWithSRGBRed:0.10 green:0.10 blue:0.12 alpha:1.0];
-	NVStyleFindBarControl(bar, textColor, [NSAppearance appearanceNamed:NSAppearanceNameAqua]);
+	NSColor *chrome = NVWindowChromeColor();
+	BOOL darkChrome = chrome && !NVThemeColorIsLight(chrome);
+	NSAppearance *aqua = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+	NSAppearance *chromeAppearance = darkChrome
+		? [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]
+		: aqua;
+	NSColor *fieldTextColor = [NSColor colorWithSRGBRed:0.10 green:0.10 blue:0.12 alpha:1.0];
+	NVStyleFindBarControl(bar, fieldTextColor, aqua, chromeAppearance);
 }
 
 - (void)nv_noteFindBarNeedsStyle {
