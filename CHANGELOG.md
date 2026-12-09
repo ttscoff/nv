@@ -1,3 +1,10 @@
+nvALT 3.0.56 (144)
+-------------------------
+
+#### FIXED
+
+- In-note **Find** stays fully visible on wide windows when note max width adds paper margins
+
 nvALT 3.0.55 (144)
 -------------------------
 
