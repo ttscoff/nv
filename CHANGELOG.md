@@ -1,3 +1,10 @@
+nvALT 3.0.57 (144)
+-------------------------
+
+#### FIXED
+
+- **Find** Done, arrows, and Replace stay readable on dark chrome
+
 nvALT 3.0.56 (144)
 -------------------------
 
