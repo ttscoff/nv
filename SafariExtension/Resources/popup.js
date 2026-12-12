@@ -77,7 +77,35 @@ function loadReadability() {
   });
 }
 
+function hostnameOf(url) {
+  try {
+    return new URL(url).hostname || "";
+  } catch (e) {
+    return "";
+  }
+}
+
+/* Fill the title from the tab itself, with no round trip through the background
+   worker or the page. Waking the worker and injecting the content script can take
+   seconds in Safari, and the popup looked empty the whole time. */
+function showTabTitle() {
+  try {
+    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+      var tab = tabs && tabs.length ? tabs[0] : null;
+      if (chrome.runtime.lastError || !tab || !tab.title || titleInput.value) {
+        return;
+      }
+      var shown = cleanNoteTitle(tab.title, siteNamesFor("", hostnameOf(tab.url)));
+      titleInput.value = shown;
+      titleInput._nvaltInitial = shown;
+    });
+  } catch (e) {
+    // The page info request below still fills the title.
+  }
+}
+
 function loadPage() {
+  showTabTitle();
   callAction("getPageInfo", function (response) {
     if (!response.ok) {
       setStatus(response.error || "This page cannot be scripted.");
@@ -87,7 +115,11 @@ function loadPage() {
       return;
     }
     var names = siteNamesFor(response.ogSiteName, response.hostname);
-    titleInput.value = cleanNoteTitle(response.title || "", names);
+    var cleaned = cleanNoteTitle(response.title || "", names);
+    // Do not overwrite a title the user already started editing.
+    if (!titleInput.value || titleInput.value === titleInput._nvaltInitial) {
+      titleInput.value = cleaned;
+    }
     document.getElementById("markdownify-selection").disabled = !response.hasSelection;
   });
 }
