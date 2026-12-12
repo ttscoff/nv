@@ -1,3 +1,10 @@
+nvALT 3.0.58 (144)
+-------------------------
+
+#### IMPROVED
+
+- **Safari extension** popup fills in the note title immediately instead of waiting on the background worker and page script
+
 nvALT 3.0.57 (144)
 -------------------------
 
