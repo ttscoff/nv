@@ -1765,6 +1765,11 @@ bail:
 }
 
 - (void)scheduleBacklinkEditForNote:(NoteObject *)note {
+	NoteObject *previous = backlinksTypingNote;
+	if (previous && previous != note) {
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(applyScheduledBacklinkEdit) object:nil];
+		[self backlinksNoteDidChange:previous immediate:YES];
+	}
 	backlinksTypingNote = note;
 	[self backlinksNoteDidChange:note immediate:NO];
 }
@@ -1824,15 +1829,18 @@ bail:
 	for (i = 0; i < [noteIDs count]; i++) {
 		NSString *noteID = [noteIDs objectAtIndex:i];
 		NoteObject *note = [self noteForBacklinkID:noteID];
+		NSString *live;
 		NSString *text;
 		if (!note)
 			continue;
-		text = [[note contentString] string];
+		live = [[note contentString] string];
+		text = [[NSString alloc] initWithString:(live ? live : @"")];
 		[snapshots addObject:[NSDictionary dictionaryWithObjectsAndKeys:
 			noteID, @"noteID",
-			text ? text : @"", @"text",
+			text, @"text",
 			[NSNumber numberWithDouble:modifiedDateOfNote(note)], @"modified",
 			nil]];
+		[text release];
 	}
 	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
 		NSMutableArray *parsed = [NSMutableArray array];
