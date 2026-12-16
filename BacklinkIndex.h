@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import <CoreFoundation/CFUUID.h>
 
 @interface NVBacklinkIndex : NSObject {
 	NSMutableDictionary *linksByNoteID;
@@ -14,6 +15,7 @@
 - (void)dropNoteIDsNotIn:(NSSet *)liveIDs;
 @end
 
+NSString *NVBacklinkIDForUUIDBytes(CFUUIDBytes bytes);
 NSArray *NVBacklinkSortedRows(NSArray *rows, NSDictionary *titlesByNoteID);
 NSString *NVBacklinkLibraryPath(NSString *notesDirectory, BOOL singleDatabase);
 NSString *NVBacklinkIndexFilePath(NSString *applicationSupport, NSString *libraryPath);

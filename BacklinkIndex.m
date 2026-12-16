@@ -1,6 +1,7 @@
 #import "BacklinkIndex.h"
 #import "BacklinkParse.h"
 #import <CommonCrypto/CommonDigest.h>
+#import <CoreFoundation/CFUUID.h>
 
 @implementation NVBacklinkIndex
 
@@ -198,4 +199,11 @@ BOOL NVBacklinkWritePlist(NSDictionary *plist, NSString *path, NSError **error) 
 		return NO;
 	[[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent] withIntermediateDirectories:YES attributes:nil error:NULL];
 	return [data writeToFile:path options:NSDataWritingAtomic error:error];
+}
+
+NSString *NVBacklinkIDForUUIDBytes(CFUUIDBytes bytes) {
+	CFUUIDRef uuid = CFUUIDCreateFromUUIDBytes(NULL, bytes);
+	NSString *string = [(NSString *)CFUUIDCreateString(NULL, uuid) autorelease];
+	CFRelease(uuid);
+	return string;
 }

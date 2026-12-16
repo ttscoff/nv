@@ -1621,6 +1621,9 @@ force_inline id unifiedCellForNote(NotesTableView *tv, NoteObject *note, NSInteg
 	//don't update the date modified here, as this could be old data
     
     [attributedStringFromData release];
+
+	if ([delegate respondsToSelector:@selector(backlinksNoteDidChange:immediate:)])
+		[delegate backlinksNoteDidChange:self immediate:YES];
     
     return YES;
 }
@@ -1639,6 +1642,9 @@ force_inline id unifiedCellForNote(NotesTableView *tv, NoteObject *note, NSInteg
 	[undoManager removeAllActions];
 
 	[self setTitleString:newTitle];
+
+	if ([delegate respondsToSelector:@selector(backlinksNoteDidChange:immediate:)])
+		[delegate backlinksNoteDidChange:self immediate:YES];
 }
 
 - (void)moveFileToTrash {

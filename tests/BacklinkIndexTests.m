@@ -32,6 +32,9 @@ int main(void) {
 	NSString *dir;
 	NSString *path;
 	NSDictionary *bad;
+	CFUUIDRef uuid;
+	CFUUIDBytes bytes;
+	NSString *noteID;
 
 	[index setLinks:links forNoteID:@"B" modified:10];
 	[index setLinks:NVBacklinkLinksInText(@"[[Cats]] me") forNoteID:@"A" modified:11];
@@ -87,6 +90,12 @@ int main(void) {
 
 	expectTrue(NVBacklinkWritePlist(plist, path, NULL), "atomic write succeeds");
 	expectTrue(NVBacklinkPlistFromData([NSData dataWithContentsOfFile:path]) != nil, "the written file reads back as version 1");
+
+	uuid = CFUUIDCreate(NULL);
+	bytes = CFUUIDGetUUIDBytes(uuid);
+	CFRelease(uuid);
+	noteID = NVBacklinkIDForUUIDBytes(bytes);
+	expectTrue(noteID != nil && [noteID isEqualToString:NVBacklinkIDForUUIDBytes(bytes)], "a note id is stable");
 
 	[index release];
 	[loaded release];

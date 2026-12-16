@@ -23,6 +23,8 @@
 
 #import "AppController.h"
 #import "NotationController.h"
+#import "BacklinkParse.h"
+#import "NSFileManager+DirectoryLocations.h"
 #import "NSCollection_utils.h"
 #import "NoteObject.h"
 #import "DeletedNoteObject.h"
@@ -43,6 +45,8 @@
 #import "BookmarksController.h"
 #import "DeletionManager.h"
 #import "nvaDevConfig.h"
+
+NSString *NVBacklinkIndexDidChangeNotification = @"NVBacklinkIndexDidChangeNotification";
 
 @implementation NotationController
 
@@ -1112,6 +1116,9 @@ bail:
 	[deletedNotes removeObject:aNoteObject];
     
     notesChanged = YES;
+
+	if (backlinkIndex)
+		[self backlinksNoteDidChange:aNoteObject immediate:YES];
 }
 
 
@@ -1142,6 +1149,20 @@ bail:
 }
 
 - (void)removeNote:(NoteObject*)aNoteObject {
+	NSString *noteID;
+
+	if (!aNoteObject)
+		return;
+
+	noteID = [self backlinkNoteID:aNoteObject];
+	if (backlinksRebuilding && noteID)
+		[backlinksRemovedDuringRebuild addObject:noteID];
+	[backlinkIndex removeNoteID:noteID];
+	if (!backlinksRebuilding) {
+		[self scheduleBacklinkSave];
+		[self postBacklinksChanged];
+	}
+
     //reset linking labels and their notes
     
 	[aNoteObject retain];
@@ -1678,8 +1699,232 @@ bail:
 	return syncSessionController;
 }
 
+- (NSString *)backlinkNoteID:(NoteObject *)note {
+	if (!note)
+		return nil;
+	return NVBacklinkIDForUUIDBytes(*[note uniqueNoteIDBytes]);
+}
+
+- (void)postBacklinksChanged {
+	[[NSNotificationCenter defaultCenter] postNotificationName:NVBacklinkIndexDidChangeNotification object:self];
+}
+
+- (void)writeBacklinkIndex {
+	NSString *support;
+	NSString *path;
+	if (backlinksRebuilding || !backlinkIndex)
+		return;
+	support = [[NSFileManager defaultManager] applicationSupportDirectory];
+	path = NVBacklinkIndexFilePath(support, NVBacklinkLibraryPath([self notesDirectoryPath], [self currentNoteStorageFormat] == SingleDatabaseFormat));
+	if (!NVBacklinkWritePlist([backlinkIndex propertyList], path, NULL))
+		NVLogError(@"Could not write the backlinks index");
+}
+
+- (void)scheduleBacklinkSave {
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(writeBacklinkIndex) object:nil];
+	if (!backlinksRebuilding)
+		[self performSelector:@selector(writeBacklinkIndex) withObject:nil afterDelay:1.0];
+}
+
+- (void)applyBacklinksForNote:(NoteObject *)note {
+	NSString *noteID = [self backlinkNoteID:note];
+	NSString *text;
+	if (!backlinkIndex || !noteID)
+		return;
+	text = [[note contentString] string];
+	[backlinkIndex setLinks:NVBacklinkLinksInText(text ? text : @"") forNoteID:noteID modified:modifiedDateOfNote(note)];
+}
+
+- (void)backlinksNoteDidChange:(NoteObject *)note immediate:(BOOL)immediate {
+	NSString *noteID = [self backlinkNoteID:note];
+	if (!backlinkIndex || !noteID)
+		return;
+	if (backlinksRebuilding) {
+		[backlinksRemovedDuringRebuild removeObject:noteID];
+		[backlinksTouchedDuringRebuild addObject:noteID];
+		return;
+	}
+	if (!immediate) {
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(applyScheduledBacklinkEdit) object:nil];
+		[self performSelector:@selector(applyScheduledBacklinkEdit) withObject:nil afterDelay:0.4];
+		return;
+	}
+	[self applyBacklinksForNote:note];
+	[self scheduleBacklinkSave];
+	[self postBacklinksChanged];
+}
+
+- (void)applyScheduledBacklinkEdit {
+	if (backlinksTypingNote)
+		[self backlinksNoteDidChange:backlinksTypingNote immediate:YES];
+}
+
+- (void)scheduleBacklinkEditForNote:(NoteObject *)note {
+	backlinksTypingNote = note;
+	[self backlinksNoteDidChange:note immediate:NO];
+}
+
+- (void)startBacklinkIndex {
+	NSString *path;
+	NSData *data;
+	NSDictionary *plist;
+	NSMutableDictionary *modified = [NSMutableDictionary dictionary];
+	NSArray *stale;
+	NSUInteger i;
+	if (!backlinkIndex)
+		backlinkIndex = [[NVBacklinkIndex alloc] init];
+	if (!backlinksTouchedDuringRebuild)
+		backlinksTouchedDuringRebuild = [[NSMutableSet alloc] init];
+	if (!backlinksRemovedDuringRebuild)
+		backlinksRemovedDuringRebuild = [[NSMutableSet alloc] init];
+	path = NVBacklinkIndexFilePath([[NSFileManager defaultManager] applicationSupportDirectory],
+		NVBacklinkLibraryPath([self notesDirectoryPath], [self currentNoteStorageFormat] == SingleDatabaseFormat));
+	data = [NSData dataWithContentsOfFile:path];
+	plist = NVBacklinkPlistFromData(data);
+	if (plist)
+		[backlinkIndex loadPropertyList:plist];
+	for (i = 0; i < [allNotes count]; i++) {
+		NoteObject *note = [allNotes objectAtIndex:i];
+		[modified setObject:[NSNumber numberWithDouble:modifiedDateOfNote(note)] forKey:[self backlinkNoteID:note]];
+	}
+	[backlinkIndex dropNoteIDsNotIn:[NSSet setWithArray:[modified allKeys]]];
+	stale = [backlinkIndex noteIDsMissingOrStaleAgainstModified:modified];
+	if (![stale count]) {
+		backlinksRebuilding = NO;
+		[self postBacklinksChanged];
+		return;
+	}
+	[self beginBacklinkRebuildForNoteIDs:stale];
+}
+
+- (NoteObject *)noteForBacklinkID:(NSString *)noteID {
+	NSUInteger i;
+	for (i = 0; i < [allNotes count]; i++) {
+		NoteObject *note = [allNotes objectAtIndex:i];
+		if ([[self backlinkNoteID:note] isEqualToString:noteID])
+			return note;
+	}
+	return nil;
+}
+
+- (BOOL)backlinksRebuilding {
+	return backlinksRebuilding;
+}
+
+- (void)beginBacklinkRebuildForNoteIDs:(NSArray *)noteIDs {
+	NSMutableArray *snapshots = [NSMutableArray array];
+	NSUInteger i;
+	backlinksRebuilding = YES;
+	[self postBacklinksChanged];
+	for (i = 0; i < [noteIDs count]; i++) {
+		NSString *noteID = [noteIDs objectAtIndex:i];
+		NoteObject *note = [self noteForBacklinkID:noteID];
+		NSString *text;
+		if (!note)
+			continue;
+		text = [[note contentString] string];
+		[snapshots addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+			noteID, @"noteID",
+			text ? text : @"", @"text",
+			[NSNumber numberWithDouble:modifiedDateOfNote(note)], @"modified",
+			nil]];
+	}
+	dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+		NSMutableArray *parsed = [NSMutableArray array];
+		NSMutableArray *batches = [NSMutableArray array];
+		NSUInteger s;
+		for (s = 0; s < [snapshots count]; s++) {
+			NSDictionary *snap = [snapshots objectAtIndex:s];
+			[parsed addObject:[NSDictionary dictionaryWithObjectsAndKeys:
+				[snap objectForKey:@"noteID"], @"noteID",
+				NVBacklinkLinksInText([snap objectForKey:@"text"]), @"links",
+				[snap objectForKey:@"modified"], @"modified",
+				nil]];
+		}
+		for (s = 0; s < [parsed count]; s += 50) {
+			NSUInteger length = MIN(50, [parsed count] - s);
+			[batches addObject:[parsed subarrayWithRange:NSMakeRange(s, length)]];
+		}
+		if (![batches count])
+			[batches addObject:[NSArray array]];
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[backlinksRebuildBatches release];
+			backlinksRebuildBatches = [batches retain];
+			backlinksRebuildBatchIndex = 0;
+			[self applyNextBacklinkBatch];
+		});
+	});
+}
+
+- (void)applyNextBacklinkBatch {
+	NSArray *batch;
+	NSUInteger i;
+	NSEnumerator *touched;
+	NSString *noteID;
+	if (backlinksRebuildBatchIndex < [backlinksRebuildBatches count]) {
+		batch = [backlinksRebuildBatches objectAtIndex:backlinksRebuildBatchIndex++];
+		for (i = 0; i < [batch count]; i++) {
+			NSDictionary *item = [batch objectAtIndex:i];
+			NSString *itemID = [item objectForKey:@"noteID"];
+			if ([backlinksRemovedDuringRebuild containsObject:itemID] || [backlinksTouchedDuringRebuild containsObject:itemID])
+				continue;
+			[backlinkIndex setLinks:[item objectForKey:@"links"] forNoteID:itemID modified:[[item objectForKey:@"modified"] doubleValue]];
+		}
+		[self performSelector:@selector(applyNextBacklinkBatch) withObject:nil afterDelay:0];
+		return;
+	}
+	backlinksRebuilding = NO;
+	touched = [backlinksTouchedDuringRebuild objectEnumerator];
+	while ((noteID = [touched nextObject])) {
+		NoteObject *note = [self noteForBacklinkID:noteID];
+		if (note)
+			[self applyBacklinksForNote:note];
+	}
+	touched = [backlinksRemovedDuringRebuild objectEnumerator];
+	while ((noteID = [touched nextObject]))
+		[backlinkIndex removeNoteID:noteID];
+	[backlinksTouchedDuringRebuild removeAllObjects];
+	[backlinksRemovedDuringRebuild removeAllObjects];
+	[backlinksRebuildBatches release];
+	backlinksRebuildBatches = nil;
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(writeBacklinkIndex) object:nil];
+	[self writeBacklinkIndex];
+	[self postBacklinksChanged];
+}
+
+- (NSArray *)backlinkRowsForNote:(NoteObject *)note {
+	NSArray *rows;
+	NSMutableDictionary *titles;
+	NSMutableArray *withTitles;
+	NSUInteger i;
+	if (backlinksRebuilding || !note)
+		return [NSArray array];
+	rows = [backlinkIndex rowsForTitle:titleOfNote(note) excludingNoteID:[self backlinkNoteID:note]];
+	titles = [NSMutableDictionary dictionary];
+	for (i = 0; i < [allNotes count]; i++) {
+		NoteObject *each = [allNotes objectAtIndex:i];
+		[titles setObject:titleOfNote(each) ? titleOfNote(each) : @"" forKey:[self backlinkNoteID:each]];
+	}
+	rows = NVBacklinkSortedRows(rows, titles);
+	withTitles = [NSMutableArray arrayWithCapacity:[rows count]];
+	for (i = 0; i < [rows count]; i++) {
+		NSMutableDictionary *row = [[[rows objectAtIndex:i] mutableCopy] autorelease];
+		NSString *title = [titles objectForKey:[row objectForKey:@"noteID"]];
+		[row setObject:title ? title : @"" forKey:@"title"];
+		[withTitles addObject:row];
+	}
+	return withTitles;
+}
+
 - (void)dealloc {
- 
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(writeBacklinkIndex) object:nil];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(applyScheduledBacklinkEdit) object:nil];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(applyNextBacklinkBatch) object:nil];
+	[backlinkIndex release];
+	[backlinksTouchedDuringRebuild release];
+	[backlinksRemovedDuringRebuild release];
+	[backlinksRebuildBatches release];
+
 	[walWriter setDelegate:nil];
 	[notationPrefs setDelegate:nil];
 	[allNotes makeObjectsPerformSelector:@selector(setDelegate:) withObject:nil];

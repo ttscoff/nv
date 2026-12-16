@@ -20,6 +20,9 @@
 #import "FastListDataSource.h"
 #import "LabelsListController.h"
 #import "WALController.h"
+#import "BacklinkIndex.h"
+
+extern NSString *NVBacklinkIndexDidChangeNotification;
 
 #import <CoreServices/CoreServices.h>
 
@@ -100,6 +103,14 @@ typedef struct _NoteCatalogEntry {
 	BOOL notesChanged;
 	NSTimer *changeWritingTimer;
 	NSUndoManager *undoManager;
+
+	NVBacklinkIndex *backlinkIndex;
+	BOOL backlinksRebuilding;
+	NSMutableSet *backlinksTouchedDuringRebuild;
+	NSMutableSet *backlinksRemovedDuringRebuild;
+	NSMutableArray *backlinksRebuildBatches;
+	NSUInteger backlinksRebuildBatchIndex;
+	NoteObject *backlinksTypingNote;
 }
 
 - (id)init;
@@ -195,6 +206,12 @@ typedef struct _NoteCatalogEntry {
 
 - (NotationPrefs*)notationPrefs;
 - (SyncSessionController*)syncSessionController;
+
+- (void)startBacklinkIndex;
+- (BOOL)backlinksRebuilding;
+- (void)backlinksNoteDidChange:(NoteObject *)note immediate:(BOOL)immediate;
+- (void)scheduleBacklinkEditForNote:(NoteObject *)note;
+- (NSArray *)backlinkRowsForNote:(NoteObject *)note;
 
 - (void)dealloc;
 
