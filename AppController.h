@@ -36,6 +36,7 @@
 @class ETContentView;
 @class ETScrollView;
 @class ETNoteScrollView;
+@class BacklinkStripView;
 
 #ifndef MarkdownPreview
 #define MarkdownPreview 13371
@@ -79,6 +80,9 @@
 	RBSplitSubview *splitSubview;
 	RBSplitSubview *notesSubview;
 	RBSplitView *splitView;
+	RBSplitView *backlinkSplit;
+	BacklinkStripView *backlinkStrip;
+	CGFloat backlinkOpenHeight;
     IBOutlet ETScrollView *notesScrollView;
     IBOutlet ETNoteScrollView *textScrollView;
     IBOutlet NotesTableView *notesTableView;

@@ -1,4 +1,4 @@
-#import <Foundation/Foundation.h>
+#import <Cocoa/Cocoa.h>
 
 static const CGFloat NVBacklinkHeaderHeight = 22.0;
 static const CGFloat NVBacklinkRowHeight = 36.0;
@@ -23,3 +23,25 @@ static inline CGFloat NVBacklinkClampedStripHeight(CGFloat saved, CGFloat paneHe
 		height = NVBacklinkHeaderHeight;
 	return height;
 }
+
+@class BacklinkStripView;
+@protocol BacklinkStripDelegate <NSObject>
+- (void)backlinkStrip:(BacklinkStripView *)strip openNoteID:(NSString *)noteID;
+- (void)backlinkStrip:(BacklinkStripView *)strip changedCollapsed:(BOOL)collapsed height:(CGFloat)height;
+@end
+
+@interface BacklinkStripView : NSView <NSTableViewDataSource, NSTableViewDelegate> {
+	NSButton *disclosure;
+	NSTextField *statusField;
+	NSTableView *table;
+	NSScrollView *scroll;
+	NSArray *rows;
+	NSString *status;
+	NSUInteger linkCount;
+	BOOL collapsed;
+	CGFloat openHeight;
+	id<BacklinkStripDelegate> stripDelegate;
+}
+- (void)setDelegate:(id<BacklinkStripDelegate>)aDelegate;
+- (void)showRows:(NSArray *)rowDicts status:(NSString *)statusText count:(NSUInteger)count collapsed:(BOOL)isCollapsed;
+@end

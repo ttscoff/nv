@@ -27,6 +27,9 @@
 		F7A1C0DE1F0E000100000003 /* NVLog.m in Sources */ = {isa = PBXBuildFile; fileRef = F7A1C0DE1F0E000100000002 /* NVLog.m */; };
 		F8B2D1EF1F0F000100000003 /* PreviewTruncation.m in Sources */ = {isa = PBXBuildFile; fileRef = F8B2D1EF1F0F000100000002 /* PreviewTruncation.m */; };
 		E6B2CC031F0D000100000003 /* LinkReferenceCompletion.m in Sources */ = {isa = PBXBuildFile; fileRef = E6B2CC021F0D000100000002 /* LinkReferenceCompletion.m */; };
+		A4B1C0031F12160000000003 /* BacklinkParse.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0021F12160000000002 /* BacklinkParse.m */; };
+		A4B1C0061F12160000000006 /* BacklinkIndex.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0051F12160000000005 /* BacklinkIndex.m */; };
+		A4B1C0091F12160000000009 /* BacklinkStrip.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0081F12160000000008 /* BacklinkStrip.m */; };
 		C4E1AA031F0B000100000003 /* PreviewRender.m in Sources */ = {isa = PBXBuildFile; fileRef = C4E1AA021F0B000100000002 /* PreviewRender.m */; };
 		A8C3EE031F11000100000001 /* NoteLayout.m in Sources */ = {isa = PBXBuildFile; fileRef = A8C3EE021F11000100000001 /* NoteLayout.m */; };
 		C4E1AA051F0B000100000005 /* preview-js in Resources */ = {isa = PBXBuildFile; fileRef = C4E1AA041F0B000100000004 /* preview-js */; };
@@ -350,6 +353,12 @@
 		F8B2D1EF1F0F000100000002 /* PreviewTruncation.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PreviewTruncation.m; sourceTree = "<group>"; };
 		E6B2CC011F0D000100000001 /* LinkReferenceCompletion.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LinkReferenceCompletion.h; sourceTree = "<group>"; };
 		E6B2CC021F0D000100000002 /* LinkReferenceCompletion.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LinkReferenceCompletion.m; sourceTree = "<group>"; };
+		A4B1C0011F12160000000001 /* BacklinkParse.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BacklinkParse.h; sourceTree = "<group>"; };
+		A4B1C0021F12160000000002 /* BacklinkParse.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BacklinkParse.m; sourceTree = "<group>"; };
+		A4B1C0041F12160000000004 /* BacklinkIndex.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BacklinkIndex.h; sourceTree = "<group>"; };
+		A4B1C0051F12160000000005 /* BacklinkIndex.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BacklinkIndex.m; sourceTree = "<group>"; };
+		A4B1C0071F12160000000007 /* BacklinkStrip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BacklinkStrip.h; sourceTree = "<group>"; };
+		A4B1C0081F12160000000008 /* BacklinkStrip.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BacklinkStrip.m; sourceTree = "<group>"; };
 		C4E1AA011F0B000100000001 /* PreviewRender.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PreviewRender.h; sourceTree = "<group>"; };
 		C4E1AA021F0B000100000002 /* PreviewRender.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PreviewRender.m; sourceTree = "<group>"; };
 		A8C3EE011F11000100000001 /* NoteLayout.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NoteLayout.h; sourceTree = "<group>"; };
@@ -943,6 +952,12 @@
 				F8B2D1EF1F0F000100000002 /* PreviewTruncation.m */,
 				E6B2CC011F0D000100000001 /* LinkReferenceCompletion.h */,
 				E6B2CC021F0D000100000002 /* LinkReferenceCompletion.m */,
+				A4B1C0011F12160000000001 /* BacklinkParse.h */,
+				A4B1C0021F12160000000002 /* BacklinkParse.m */,
+				A4B1C0041F12160000000004 /* BacklinkIndex.h */,
+				A4B1C0051F12160000000005 /* BacklinkIndex.m */,
+				A4B1C0071F12160000000007 /* BacklinkStrip.h */,
+				A4B1C0081F12160000000008 /* BacklinkStrip.m */,
 				C4E1AA011F0B000100000001 /* PreviewRender.h */,
 				C4E1AA021F0B000100000002 /* PreviewRender.m */,
 				A8C3EE011F11000100000001 /* NoteLayout.h */,
@@ -1747,6 +1762,9 @@
 				F7A1C0DE1F0E000100000003 /* NVLog.m in Sources */,
 				F8B2D1EF1F0F000100000003 /* PreviewTruncation.m in Sources */,
 				E6B2CC031F0D000100000003 /* LinkReferenceCompletion.m in Sources */,
+				A4B1C0031F12160000000003 /* BacklinkParse.m in Sources */,
+				A4B1C0061F12160000000006 /* BacklinkIndex.m in Sources */,
+				A4B1C0091F12160000000009 /* BacklinkStrip.m in Sources */,
 				C4E1AA031F0B000100000003 /* PreviewRender.m in Sources */,
 				A8C3EE031F11000100000001 /* NoteLayout.m in Sources */,
 				21DC788F097894B600E59B09 /* NSCollection_utils.m in Sources */,

@@ -28,6 +28,11 @@
 #import "NoteShare.h"
 #import "SearchFieldLayout.h"
 #import "LinkReferenceCompletion.h"
+#import "BacklinkStrip.h"
+#import "BacklinkIndex.h"
+
+@interface AppController (BacklinkStripHosting) <BacklinkStripDelegate>
+@end
 #import "NSString_CustomTruncation.h"
 #import "NSFileManager_NV.h"
 #import "EncodingsManager.h"
@@ -247,6 +252,49 @@ static BOOL nvApplyingWindowChrome;
     
     [textScrollView setFrame:[splitSubview frame]];
     //    [textScrollView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+
+	/* The strip lives under the note. Its frame uses the pane bounds: the
+	   subview's frame origin is its place in the list split, not inside itself. */
+	backlinkSplit = [[RBSplitView alloc] initWithFrame:[splitSubview bounds] andSubviews:2];
+	[backlinkSplit setVertical:NO];
+	[backlinkSplit setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+	[backlinkSplit setDelegate:self];
+	{
+		NSImage *divider = [[[NSImage alloc] initWithSize:NSMakeSize(1.0, 1.0)] autorelease];
+		[divider lockFocus];
+		[[NSColor clearColor] set];
+		NSRectFill(NSMakeRect(0.0, 0.0, 1.0, 1.0));
+		[divider unlockFocus];
+		[backlinkSplit setDivider:divider];
+		[backlinkSplit setDividerThickness:kSplitViewExpandedDividerThickness];
+	}
+	{
+		RBSplitSubview *notePane = [backlinkSplit subviewAtPosition:0];
+		RBSplitSubview *stripPane = [backlinkSplit subviewAtPosition:1];
+		NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+		BOOL collapsed = [defaults boolForKey:@"BacklinksStripCollapsed"];
+		CGFloat paneHeight;
+		[notePane addSubview:(NSView *)textScrollView];
+		[(NSView *)textScrollView setFrame:[notePane bounds]];
+		[(NSView *)textScrollView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+		backlinkStrip = [[BacklinkStripView alloc] initWithFrame:[stripPane bounds]];
+		[(NSView *)backlinkStrip setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+		[backlinkStrip setDelegate:self];
+		[stripPane addSubview:backlinkStrip];
+		[notePane setMinDimension:NVBacklinkBodyMinimum andMaxDimension:0];
+		[stripPane setCanCollapse:NO];
+		[splitSubview addSubview:backlinkSplit];
+		backlinkOpenHeight = [defaults floatForKey:@"BacklinksStripHeight"];
+		paneHeight = NSHeight([backlinkSplit frame]);
+		if (collapsed) {
+			[stripPane setMinDimension:NVBacklinkHeaderHeight andMaxDimension:NVBacklinkHeaderHeight];
+			[stripPane setDimension:NVBacklinkHeaderHeight];
+		} else {
+			[stripPane setMinDimension:NVBacklinkHeaderHeight andMaxDimension:MAX(NVBacklinkHeaderHeight, paneHeight - NVBacklinkBodyMinimum)];
+			[stripPane setDimension:NVBacklinkClampedStripHeight(backlinkOpenHeight, paneHeight, NO)];
+		}
+		[backlinkSplit adjustSubviews];
+	}
     
     [splitView adjustSubviews];
     [splitView needsDisplay];
@@ -325,8 +373,13 @@ static BOOL nvApplyingWindowChrome;
 				[notesSubview setDimension:clamped];
 		}
 		[splitView adjustSubviews];
-		[splitSubview addSubview:editorStatusView positioned:NSWindowAbove relativeTo:splitSubview];
-		[editorStatusView setFrame:[textScrollView frame]];
+		[self clampBacklinkStripHeight];
+		{
+			NSView *notePane = [textScrollView superview];
+			[notePane addSubview:editorStatusView positioned:NSWindowAbove relativeTo:(NSView *)textScrollView];
+			[editorStatusView setFrame:[notePane bounds]];
+			[editorStatusView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
+		}
 		
 		[notesTableView restoreColumns];
 		
@@ -617,6 +670,7 @@ terminateApp:
 		notationController = [newNotation retain];
 		
 		if (oldNotation) {
+			[[NSNotificationCenter defaultCenter] removeObserver:self name:NVBacklinkIndexDidChangeNotification object:oldNotation];
 			[notesTableView abortEditing];
 			[prefsController setLastSearchString:[self fieldSearchString] selectedNote:currentNote
 						scrollOffsetForTableView:notesTableView sender:self];
@@ -660,6 +714,10 @@ terminateApp:
 		[field selectText:nil];
 		
 		[oldNotation autorelease];
+
+		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshBacklinks)
+													 name:NVBacklinkIndexDidChangeNotification object:notationController];
+		[notationController startBacklinkIndex];
     }
 }
 
@@ -867,6 +925,7 @@ terminateApp:
     [notesSubview setDimension:colW];
 	[notationController regenerateAllPreviews];
 	[splitView adjustSubviews];
+	[self clampBacklinkStripHeight];
     
 	[notesTableView setViewingLocation:ctx];
 	[notesTableView makeFirstPreviouslyVisibleRowVisibleIfNecessary];
@@ -1904,6 +1963,7 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 			//selected nothing and something is currently selected
 			
 			[self _setCurrentNote:nil];
+			[self refreshBacklinks];
 			[field setShowsDocumentIcon:NO];
 			
 			if (typedStringIsCached) {
@@ -2046,6 +2106,7 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 	
         [self updateRTL];
 	[self refreshEditorShareButton];
+	[self refreshBacklinks];
         
 	return YES;
 }
@@ -2056,6 +2117,8 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
     //[self resetModTimers];
 	if (textObject == textView) {
 		[currentNote setContentString:[textView textStorage]];
+		if (currentNote)
+			[notationController scheduleBacklinkEditForNote:currentNote];
 		[self postTextUpdate];
 		[self updateWordCount:(![prefsController showWordCount])];
 		[self refreshEditorShareButton];
@@ -2577,6 +2640,8 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 	[editorShareButton release];
 	[editorSharePicker release];
     [splitView release];
+	[backlinkSplit release];
+	[backlinkStrip release];
     [splitSubview release];
     [notesSubview release];
     [notesScrollView release];
@@ -2999,14 +3064,101 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 	[self alignSearchFieldWithEditorAfterLayout];
 }
 
+- (void)clampBacklinkStripHeight {
+	RBSplitSubview *pane;
+	BOOL collapsed;
+	CGFloat paneHeight;
+	CGFloat open;
+	if (!backlinkSplit)
+		return;
+	pane = [backlinkSplit subviewAtPosition:1];
+	if (!pane)
+		return;
+	collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
+	paneHeight = NSHeight([backlinkSplit frame]);
+	if (collapsed) {
+		[pane setMinDimension:NVBacklinkHeaderHeight andMaxDimension:NVBacklinkHeaderHeight];
+		[pane setDimension:NVBacklinkHeaderHeight];
+	} else {
+		open = NVBacklinkClampedStripHeight(backlinkOpenHeight, paneHeight, NO);
+		[pane setMinDimension:NVBacklinkHeaderHeight andMaxDimension:MAX(NVBacklinkHeaderHeight, paneHeight - NVBacklinkBodyMinimum)];
+		[pane setDimension:open];
+	}
+	[backlinkSplit adjustSubviews];
+}
+
+- (void)rememberOpenBacklinkStripHeight:(CGFloat)dim {
+	if (dim + 0.5 < NVBacklinkHeaderHeight)
+		return;
+	backlinkOpenHeight = dim;
+	[[NSUserDefaults standardUserDefaults] setFloat:dim forKey:@"BacklinksStripHeight"];
+}
+
+- (void)refreshBacklinks {
+	BOOL collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
+	if (!currentNote) {
+		[backlinkStrip showRows:[NSArray array] status:@"Select a single note" count:0 collapsed:collapsed];
+		return;
+	}
+	if ([notationController backlinksRebuilding]) {
+		[backlinkStrip showRows:[NSArray array] status:@"Indexing notes..." count:0 collapsed:collapsed];
+		return;
+	}
+	NSArray *rows = [notationController backlinkRowsForNote:currentNote];
+	if (![rows count])
+		[backlinkStrip showRows:[NSArray array] status:@"No notes link here" count:0 collapsed:collapsed];
+	else
+		[backlinkStrip showRows:rows status:nil count:[rows count] collapsed:collapsed];
+}
+
+- (void)backlinkStrip:(BacklinkStripView *)strip changedCollapsed:(BOOL)collapsed height:(CGFloat)height {
+	[[NSUserDefaults standardUserDefaults] setBool:collapsed forKey:@"BacklinksStripCollapsed"];
+	if (!collapsed && height > NVBacklinkHeaderHeight) {
+		backlinkOpenHeight = height;
+		[[NSUserDefaults standardUserDefaults] setFloat:height forKey:@"BacklinksStripHeight"];
+	}
+	[self clampBacklinkStripHeight];
+	[self refreshBacklinks];
+}
+
+- (void)backlinkStrip:(BacklinkStripView *)strip openNoteID:(NSString *)noteID {
+	NoteObject *note = nil;
+	NSUInteger i;
+	NSArray *notes = [notationController notes];
+	for (i = 0; i < [notes count]; i++) {
+		if ([NVBacklinkIDForUUIDBytes(*[(NoteObject *)[notes objectAtIndex:i] uniqueNoteIDBytes]) isEqualToString:noteID]) {
+			note = [notes objectAtIndex:i];
+			break;
+		}
+	}
+	if (!note)
+		return;
+	if (currentNote)
+		[field pushFollowedLink:[[[NoteBookmark alloc] initWithNoteObject:currentNote searchString:[self fieldSearchString]] autorelease]];
+	[self revealNote:note options:NVDefaultReveal];
+}
+
 - (void)didAdjustSubviews:(RBSplitView*)sender {
 	if (sender == splitView) {
 		[self alignSearchFieldWithEditor];
 		[self alignSearchFieldWithEditorAfterLayout];
+	} else if (sender == backlinkSplit && [sender isDragging]) {
+		[self rememberOpenBacklinkStripHeight:[[backlinkSplit subviewAtPosition:1] dimension]];
 	}
 }
 
 - (void)splitView:(RBSplitView*)sender wasResizedFrom:(CGFloat)oldDimension to:(CGFloat)newDimension {
+	if (sender == backlinkSplit) {
+		BOOL collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
+		CGFloat dim = [[backlinkSplit subviewAtPosition:1] dimension];
+		CGFloat preferred = backlinkOpenHeight > 0.0 ? backlinkOpenHeight : NVBacklinkDefaultStripHeight();
+		/* The live dimension is still the previous height. A short pane squeezes
+		   the strip after this returns; that squeeze is not the saved height. */
+		if (!collapsed && dim + 0.5 >= preferred)
+			[self rememberOpenBacklinkStripHeight:dim];
+		[self clampBacklinkStripHeight];
+		return;
+	}
 	if (sender == splitView) {
 		[sender adjustSubviewsExcepting:notesSubview];
 		CGFloat splitSize = [sender isVertical] ? NSWidth([sender frame]) : NSHeight([sender frame]);
@@ -3015,11 +3167,14 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 			[notesSubview setDimension:clamped];
 			[sender adjustSubviews];
 		}
+		[self clampBacklinkStripHeight];
 	}
 }
 
 - (BOOL)splitView:(RBSplitView*)sender shouldHandleEvent:(NSEvent*)theEvent inDivider:(NSUInteger)divider
 	  betweenView:(RBSplitSubview*)leading andView:(RBSplitSubview*)trailing {
+	if (sender != splitView)
+		return YES;
 	//if upon the first mousedown, the top selected index is visible, snap to it when resizing
 	[notesTableView noteFirstVisibleRow];
 	if ([theEvent clickCount]>1) {
@@ -3033,6 +3188,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 
 //mail.app-like resizing behavior wrt item selections
 - (void)willAdjustSubviews:(RBSplitView*)sender {
+	if (sender != splitView)
+		return;
 	//problem: don't do this if the horizontal splitview is being resized; in horizontal layout, only do this when resizing the window
 	if (![prefsController horizontalLayout]) {
 		[notesTableView makeFirstPreviouslyVisibleRowVisibleIfNecessary];
@@ -3088,8 +3245,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 	[self applyWindowChrome];
 	if (notesScrollView && notesSubview)
 		[notesScrollView setFrame:[notesSubview bounds]];
-	if (textScrollView && splitSubview)
-		[textScrollView setFrame:[splitSubview bounds]];
+	if (textScrollView && [textScrollView superview])
+		[textScrollView setFrame:[[textScrollView superview] bounds]];
 	if (splitView)
 		[splitView setNeedsDisplay:YES];
 }
@@ -3112,6 +3269,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 }
 
 - (BOOL)splitView:(RBSplitView*)sender canCollapse:(RBSplitSubview*)subview {
+	if (sender != splitView)
+		return NO;
 	if ([sender subviewAtPosition:0] == subview) {
 		return currentNote != nil;
 		//this is the list view; let it collapse in horizontal layout when a note is being edited
@@ -3122,6 +3281,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 
 
 - (void)splitView:(RBSplitView*)sender willCollapse:(RBSplitSubview*)subview{
+    if (sender != splitView)
+        return;
     if(!splitViewIsChangingLayout){
         [self setDualFieldIsVisible:NO];
         if ([self isInFullScreen]) {
@@ -3131,6 +3292,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 }
 
 - (void)splitView:(RBSplitView*)sender didCollapse:(RBSplitSubview*)subview{
+    if (sender != splitView)
+        return;
     if(!splitViewIsChangingLayout){
         if (subview == notesSubview)
             [notesScrollView setHidden:YES];
@@ -3142,6 +3305,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 }
 
 - (void)splitView:(RBSplitView*)sender willExpand:(RBSplitSubview*)subview{
+    if (sender != splitView)
+        return;
     if(!splitViewIsChangingLayout){
         [self setDualFieldIsVisible:YES];
         if ([self isInFullScreen]) {
@@ -3152,6 +3317,8 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 
 
 - (void)splitView:(RBSplitView*)sender didExpand:(RBSplitSubview*)subview{
+    if (sender != splitView)
+        return;
     if(!splitViewIsChangingLayout){
         if (subview == notesSubview)
             [notesScrollView setHidden:NO];
