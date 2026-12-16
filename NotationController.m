@@ -1154,6 +1154,11 @@ bail:
 	if (!aNoteObject)
 		return;
 
+	if (aNoteObject == backlinksTypingNote) {
+		backlinksTypingNote = nil;
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(applyScheduledBacklinkEdit) object:nil];
+	}
+
 	noteID = [self backlinkNoteID:aNoteObject];
 	if (backlinksRebuilding && noteID)
 		[backlinksRemovedDuringRebuild addObject:noteID];
