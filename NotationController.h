@@ -212,6 +212,7 @@ typedef struct _NoteCatalogEntry {
 - (void)backlinksNoteDidChange:(NoteObject *)note immediate:(BOOL)immediate;
 - (void)scheduleBacklinkEditForNote:(NoteObject *)note;
 - (NSArray *)backlinkRowsForNote:(NoteObject *)note;
+- (NSDictionary *)noteGraphForNote:(NoteObject *)note;
 
 - (void)dealloc;
 

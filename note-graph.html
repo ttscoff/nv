@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note Graph</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --text: #1c1e21;
+    --muted: #6b7280;
+    --node-center: #007aff;
+    --node-center-halo: rgba(0, 122, 255, 0.22);
+    --node-hop1: #374151;
+    --node-hop2: #6b7280;
+    --node-far: #9ca3af;
+    --node-stroke: #ffffff;
+    --edge: rgba(107, 114, 128, 0.38);
+    --edge-active: rgba(0, 122, 255, 0.85);
+    --pill-bg: rgba(255, 255, 255, 0.86);
+    --pill-border: rgba(0, 0, 0, 0.10);
+    --label-shadow: rgba(246, 247, 249, 0.92);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1d20;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --node-center: #0a84ff;
+      --node-center-halo: rgba(10, 132, 255, 0.28);
+      --node-hop1: #d1d5db;
+      --node-hop2: #9ca3af;
+      --node-far: #6b7280;
+      --node-stroke: #1c1d20;
+      --edge: rgba(156, 163, 175, 0.30);
+      --edge-active: rgba(10, 132, 255, 0.90);
+      --pill-bg: rgba(40, 42, 48, 0.86);
+      --pill-border: rgba(255, 255, 255, 0.12);
+      --label-shadow: rgba(28, 29, 32, 0.92);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  #canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+
+  #canvas.grabbing { cursor: grabbing; }
+  #canvas.pointer { cursor: pointer; }
+
+  #status {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  #status.hidden { display: none; }
+
+  .status-card {
+    max-width: 340px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .status-title {
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  #controls {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    display: flex;
+    gap: 6px;
+  }
+
+  #controls.hidden { display: none; }
+
+  .ctrl-btn {
+    appearance: none;
+    border: 1px solid var(--pill-border);
+    background: var(--pill-bg);
+    color: var(--text);
+    font: 500 11px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 6px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .ctrl-btn:hover { opacity: 0.85; }
+
+  #badge {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    font: 500 11px/1 -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--muted);
+    background: var(--pill-bg);
+    border: 1px solid var(--pill-border);
+    padding: 6px 9px;
+    border-radius: 6px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+  }
+
+  #badge.hidden { display: none; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<div id="status" class="hidden">
+  <div class="status-card">
+    <div class="status-title" id="statusTitle"></div>
+    <div id="statusBody"></div>
+  </div>
+</div>
+
+<div id="badge" class="hidden"></div>
+
+<div id="controls" class="hidden">
+  <button class="ctrl-btn" id="resetBtn" title="Reset view">Reset</button>
+</div>
+
+<script>
+(function () {
+  var canvas = document.getElementById('canvas');
+  var ctx = canvas.getContext('2d');
+  var statusEl = document.getElementById('status');
+  var statusTitle = document.getElementById('statusTitle');
+  var statusBody = document.getElementById('statusBody');
+  var controlsEl = document.getElementById('controls');
+  var badgeEl = document.getElementById('badge');
+  var resetBtn = document.getElementById('resetBtn');
+
+  var width = 0;
+  var height = 0;
+  var dpr = window.devicePixelRatio || 1;
+  var theme = {};
+
+  var nodes = [];
+  var edges = [];
+  var nodeById = {};
+  var neighbors = {};
+  var centerID = null;
+
+  var cam = { x: 0, y: 0, scale: 1 };
+  var hasInitialCamera = false;
+  var alpha = 0;
+  var rafId = null;
+
+  var hoveredNode = null;
+  var dragNode = null;
+  var panning = false;
+  var pointerDown = false;
+  var downX = 0;
+  var downY = 0;
+  var lastX = 0;
+  var lastY = 0;
+  var moved = false;
+
+  function readTheme() {
+    var cs = getComputedStyle(document.documentElement);
+    theme = {
+      bg: cs.getPropertyValue('--bg').trim(),
+      text: cs.getPropertyValue('--text').trim(),
+      muted: cs.getPropertyValue('--muted').trim(),
+      center: cs.getPropertyValue('--node-center').trim(),
+      centerHalo: cs.getPropertyValue('--node-center-halo').trim(),
+      hop1: cs.getPropertyValue('--node-hop1').trim(),
+      hop2: cs.getPropertyValue('--node-hop2').trim(),
+      far: cs.getPropertyValue('--node-far').trim(),
+      stroke: cs.getPropertyValue('--node-stroke').trim(),
+      edge: cs.getPropertyValue('--edge').trim(),
+      edgeActive: cs.getPropertyValue('--edge-active').trim(),
+      labelShadow: cs.getPropertyValue('--label-shadow').trim()
+    };
+  }
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    draw();
+  }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - width / 2) / cam.scale + cam.x,
+      y: (sy - height / 2) / cam.scale + cam.y
+    };
+  }
+
+  function nodeRadius(n) {
+    if (n.hop === 0) return 10.5;
+    if (n.hop === 1) return 7;
+    if (n.hop === 2) return 5.5;
+    return 4.5;
+  }
+
+  function nodeColor(n) {
+    if (n.hop === 0) return theme.center;
+    if (n.hop === 1) return theme.hop1;
+    if (n.hop === 2) return theme.hop2;
+    return theme.far;
+  }
+
+  function nodeOpacity(n) {
+    if (n.hop === 0) return 1;
+    if (n.hop === 1) return 0.94;
+    if (n.hop === 2) return 0.74;
+    return 0.56;
+  }
+
+  function nodeLabelText(n) {
+    return n.title.length > 36 ? n.title.slice(0, 35) + '\u2026' : n.title;
+  }
+
+  function nodeFontSize(n) {
+    return n.hop === 0 ? 12.5 : (n.hop === 1 ? 11.5 : 10.5);
+  }
+
+  function hitTest(sx, sy) {
+    var pt = screenToWorld(sx, sy);
+    var best = null;
+    var bestDist = Infinity;
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      var n = nodes[i];
+      var r = nodeRadius(n) + 7 / cam.scale;
+      var dx = pt.x - n.x;
+      var dy = pt.y - n.y;
+      var d2 = dx * dx + dy * dy;
+      if (d2 <= r * r && d2 < bestDist) {
+        best = n;
+        bestDist = d2;
+      }
+    }
+    if (best) return best;
+
+    /* Also hit-test visible labels so clicking a note's title works cleanly. */
+    for (var j = nodes.length - 1; j >= 0; j--) {
+      var ln = nodes[j];
+      if (cam.scale < 0.52 && ln.hop > 1) continue;
+      var fs = nodeFontSize(ln);
+      var lr = nodeRadius(ln);
+      ctx.font = (ln.hop === 0 ? '600 ' : '400 ') + fs + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+      var tw = ctx.measureText(nodeLabelText(ln)).width + 8;
+      var top = ln.y + lr + 3;
+      var bottom = top + fs + 5;
+      if (pt.x >= ln.x - tw / 2 && pt.x <= ln.x + tw / 2 && pt.y >= top && pt.y <= bottom) {
+        return ln;
+      }
+    }
+    return null;
+  }
+
+  function showStatus(title, body) {
+    nodes = [];
+    edges = [];
+    nodeById = {};
+    neighbors = {};
+    centerID = null;
+    hoveredNode = null;
+    dragNode = null;
+    alpha = 0;
+    statusTitle.textContent = title;
+    statusBody.textContent = body;
+    statusEl.classList.remove('hidden');
+    controlsEl.classList.add('hidden');
+    badgeEl.classList.add('hidden');
+    draw();
+  }
+
+  function resetCamera(fit) {
+    cam.x = 0;
+    cam.y = 0;
+    cam.scale = 1;
+    if (fit && nodes.length > 1) {
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
+        if (n.x < minX) minX = n.x;
+        if (n.x > maxX) maxX = n.x;
+        if (n.y < minY) minY = n.y;
+        if (n.y > maxY) maxY = n.y;
+      }
+      var spanX = Math.max(180, maxX - minX + 140);
+      var spanY = Math.max(180, maxY - minY + 120);
+      var sx = (width - 40) / spanX;
+      var sy = (height - 40) / spanY;
+      cam.scale = Math.max(0.35, Math.min(1.25, Math.min(sx, sy)));
+      cam.x = (minX + maxX) / 2;
+      cam.y = (minY + maxY) / 2;
+    }
+    draw();
+  }
+
+  function loadGraph(graph) {
+    statusEl.classList.add('hidden');
+    controlsEl.classList.remove('hidden');
+
+    centerID = graph.centerID;
+    var rawNodes = graph.nodes || [];
+    var rawEdges = graph.edges || [];
+
+    var byHop = {};
+    for (var i = 0; i < rawNodes.length; i++) {
+      var h = rawNodes[i].hop || 0;
+      if (!byHop[h]) byHop[h] = [];
+      byHop[h].push(rawNodes[i]);
+    }
+
+    nodes = [];
+    nodeById = {};
+    neighbors = {};
+
+    var hops = Object.keys(byHop).map(Number).sort(function (a, b) { return a - b; });
+    for (var hi = 0; hi < hops.length; hi++) {
+      var hop = hops[hi];
+      var group = byHop[hop];
+      var ringR = hop === 0 ? 0 : hop * 105;
+      var angleOffset = hop * 0.7;
+      for (var gi = 0; gi < group.length; gi++) {
+        var rn = group[gi];
+        var angle = angleOffset + (gi / Math.max(1, group.length)) * Math.PI * 2;
+        var node = {
+          id: rn.id,
+          title: rn.title || 'Untitled',
+          hop: hop,
+          x: Math.cos(angle) * ringR,
+          y: Math.sin(angle) * ringR,
+          vx: 0,
+          vy: 0
+        };
+        nodes.push(node);
+        nodeById[node.id] = node;
+        neighbors[node.id] = {};
+      }
+    }
+
+    edges = [];
+    for (var ei = 0; ei < rawEdges.length; ei++) {
+      var re = rawEdges[ei];
+      var a = nodeById[re.from];
+      var b = nodeById[re.to];
+      if (!a || !b) continue;
+      edges.push({ source: a, target: b, bidirectional: !!re.bidirectional });
+      neighbors[a.id][b.id] = true;
+      neighbors[b.id][a.id] = true;
+    }
+
+    if (graph.truncated) {
+      badgeEl.textContent = 'Showing closest ' + nodes.length + ' notes';
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.classList.add('hidden');
+    }
+
+    hoveredNode = null;
+    dragNode = null;
+
+    /* Warm start synchronously so the graph opens already mostly settled. */
+    alpha = 1.0;
+    for (var step = 0; step < 90; step++) {
+      tickSimulation();
+    }
+    if (!hasInitialCamera) {
+      resetCamera(true);
+      hasInitialCamera = true;
+    } else {
+      var centerNode = nodeById[centerID];
+      cam.x = centerNode ? centerNode.x : 0;
+      cam.y = centerNode ? centerNode.y : 0;
+      draw();
+    }
+    alpha = 0.45;
+    ensureLoop();
+  }
+
+  function tickSimulation() {
+    var n = nodes.length;
+    if (n === 0) return;
+
+    var repulse = 2600;
+    var springLen = n > 25 ? 115 : 100;
+    var springK = 0.032;
+    var centerPull = 0.012;
+
+    for (var i = 0; i < n; i++) {
+      var a = nodes[i];
+      for (var j = i + 1; j < n; j++) {
+        var b = nodes[j];
+        var dx = b.x - a.x;
+        var dy = b.y - a.y;
+        var d2 = dx * dx + dy * dy + 16;
+        var d = Math.sqrt(d2);
+        var f = (repulse / d2) * alpha;
+        var fx = (dx / d) * f;
+        var fy = (dy / d) * f;
+        if (a !== dragNode) { a.vx -= fx; a.vy -= fy; }
+        if (b !== dragNode) { b.vx += fx; b.vy += fy; }
+      }
+    }
+
+    for (var ei = 0; ei < edges.length; ei++) {
+      var e = edges[ei];
+      var s = e.source;
+      var t = e.target;
+      var edx = t.x - s.x;
+      var edy = t.y - s.y;
+      var ed = Math.sqrt(edx * edx + edy * edy) || 1;
+      var force = (ed - springLen) * springK * alpha;
+      var efx = (edx / ed) * force;
+      var efy = (edy / ed) * force;
+      if (s !== dragNode) { s.vx += efx; s.vy += efy; }
+      if (t !== dragNode) { t.vx -= efx; t.vy -= efy; }
+    }
+
+    for (var k = 0; k < n; k++) {
+      var node = nodes[k];
+      if (node === dragNode) {
+        node.vx = 0;
+        node.vy = 0;
+        continue;
+      }
+      var pull = node.hop === 0 ? 0.14 : centerPull;
+      node.vx -= node.x * pull * alpha;
+      node.vy -= node.y * pull * alpha;
+      node.vx *= 0.80;
+      node.vy *= 0.80;
+      node.x += node.vx;
+      node.y += node.vy;
+    }
+
+    alpha *= 0.965;
+    if (alpha < 0.005) alpha = 0;
+  }
+
+  function ensureLoop() {
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function loop() {
+    rafId = null;
+    if (alpha > 0) {
+      tickSimulation();
+      draw();
+      if (alpha > 0) ensureLoop();
+    } else {
+      draw();
+    }
+  }
+
+  function drawArrow(x1, y1, x2, y2, targetRadius) {
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < targetRadius + 10) return;
+    var ux = dx / len;
+    var uy = dy / len;
+    var tipX = x2 - ux * (targetRadius + 3);
+    var tipY = y2 - uy * (targetRadius + 3);
+    var size = 5.5;
+    var baseX = tipX - ux * size;
+    var baseY = tipY - uy * size;
+    var px = -uy * (size * 0.55);
+    var py = ux * (size * 0.55);
+
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(baseX + px, baseY + py);
+    ctx.lineTo(baseX - px, baseY - py);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function draw() {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(0, 0, width, height);
+
+    if (nodes.length === 0) {
+      ctx.restore();
+      return;
+    }
+
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(cam.scale, cam.scale);
+    ctx.translate(-cam.x, -cam.y);
+
+    var hoverId = hoveredNode ? hoveredNode.id : null;
+
+    /* Edges */
+    for (var ei = 0; ei < edges.length; ei++) {
+      var e = edges[ei];
+      var s = e.source;
+      var t = e.target;
+      var touchesHover = hoverId && (s.id === hoverId || t.id === hoverId);
+      var touchesCenter = s.hop === 0 || t.hop === 0;
+
+      ctx.save();
+      if (touchesHover) {
+        ctx.strokeStyle = theme.edgeActive;
+        ctx.fillStyle = theme.edgeActive;
+        ctx.lineWidth = 1.8 / Math.sqrt(cam.scale);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.strokeStyle = theme.edge;
+        ctx.fillStyle = theme.edge;
+        ctx.lineWidth = (touchesCenter ? 1.35 : 1.0) / Math.sqrt(cam.scale);
+        ctx.globalAlpha = hoverId ? 0.25 : 1;
+      }
+
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(t.x, t.y);
+      ctx.stroke();
+
+      if (!e.bidirectional) {
+        drawArrow(s.x, s.y, t.x, t.y, nodeRadius(t));
+      }
+      ctx.restore();
+    }
+
+    /* Nodes (draw farthest hops first so center sits on top) */
+    var sorted = nodes.slice().sort(function (a, b) { return b.hop - a.hop; });
+    for (var ni = 0; ni < sorted.length; ni++) {
+      var n = sorted[ni];
+      var r = nodeRadius(n);
+      var isHover = hoverId === n.id;
+      var isNeighbor = hoverId && neighbors[hoverId] && neighbors[hoverId][n.id];
+      var dim = hoverId && !isHover && !isNeighbor;
+
+      ctx.save();
+      ctx.globalAlpha = dim ? 0.25 : (isHover ? 1 : nodeOpacity(n));
+
+      if (n.hop === 0 || isHover) {
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r + 5, 0, Math.PI * 2);
+        ctx.fillStyle = theme.centerHalo;
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = isHover ? theme.center : nodeColor(n);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = theme.stroke;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* Labels */
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (var li = 0; li < sorted.length; li++) {
+      var ln = sorted[li];
+      var lr = nodeRadius(ln);
+      var lHover = hoverId === ln.id;
+      var lNeighbor = hoverId && neighbors[hoverId] && neighbors[hoverId][ln.id];
+      var lDim = hoverId && !lHover && !lNeighbor;
+
+      if (cam.scale < 0.52 && ln.hop > 1 && !lHover && !lNeighbor) continue;
+
+      var fontSize = nodeFontSize(ln);
+      ctx.save();
+      ctx.font = (ln.hop === 0 || lHover ? '600 ' : '400 ') + fontSize + 'px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.globalAlpha = lDim ? 0.2 : (lHover ? 1 : (ln.hop === 0 ? 1 : (ln.hop === 1 ? 0.92 : 0.68)));
+
+      var label = nodeLabelText(ln);
+      var lx = ln.x;
+      var ly = ln.y + lr + 5;
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = theme.labelShadow;
+      ctx.strokeText(label, lx, ly);
+      ctx.fillStyle = theme.text;
+      ctx.fillText(label, lx, ly);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  canvas.addEventListener('mousedown', function (ev) {
+    if (ev.button !== 0 || nodes.length === 0) return;
+    pointerDown = true;
+    moved = false;
+    downX = lastX = ev.clientX;
+    downY = lastY = ev.clientY;
+    var hit = hitTest(ev.clientX, ev.clientY);
+    if (hit) {
+      dragNode = hit;
+      canvas.classList.add('grabbing');
+    } else {
+      panning = true;
+      canvas.classList.add('grabbing');
+    }
+  });
+
+  window.addEventListener('mousemove', function (ev) {
+    var dx = ev.clientX - lastX;
+    var dy = ev.clientY - lastY;
+    lastX = ev.clientX;
+    lastY = ev.clientY;
+
+    if (pointerDown) {
+      if (Math.hypot(ev.clientX - downX, ev.clientY - downY) > 6) {
+        moved = true;
+      }
+      if (dragNode && moved) {
+        var pt = screenToWorld(ev.clientX, ev.clientY);
+        dragNode.x = pt.x;
+        dragNode.y = pt.y;
+        dragNode.vx = 0;
+        dragNode.vy = 0;
+        alpha = Math.max(alpha, 0.25);
+        ensureLoop();
+        return;
+      }
+      if (panning) {
+        cam.x -= dx / cam.scale;
+        cam.y -= dy / cam.scale;
+        draw();
+        return;
+      }
+    }
+
+    if (!pointerDown && nodes.length > 0) {
+      var hit = hitTest(ev.clientX, ev.clientY);
+      if (hit !== hoveredNode) {
+        hoveredNode = hit;
+        canvas.classList.toggle('pointer', !!hit && hit.id !== centerID);
+        draw();
+      }
+    }
+  });
+
+  window.addEventListener('mouseup', function (ev) {
+    if (!pointerDown) return;
+    var clicked = (!moved && dragNode) ? dragNode : null;
+    pointerDown = false;
+    panning = false;
+    dragNode = null;
+    canvas.classList.remove('grabbing');
+
+    if (clicked && clicked.id !== centerID) {
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.noteGraph) {
+        window.webkit.messageHandlers.noteGraph.postMessage({ noteID: clicked.id });
+      }
+    }
+  });
+
+  canvas.addEventListener('dblclick', function (ev) {
+    if (nodes.length === 0) return;
+    if (!hitTest(ev.clientX, ev.clientY)) {
+      resetCamera(true);
+    }
+  });
+
+  canvas.addEventListener('wheel', function (ev) {
+    if (nodes.length === 0) return;
+    ev.preventDefault();
+    var before = screenToWorld(ev.clientX, ev.clientY);
+    var factor = Math.exp(-ev.deltaY * 0.0025);
+    cam.scale = Math.max(0.25, Math.min(3.0, cam.scale * factor));
+    var after = screenToWorld(ev.clientX, ev.clientY);
+    cam.x += before.x - after.x;
+    cam.y += before.y - after.y;
+    draw();
+  }, { passive: false });
+
+  resetBtn.addEventListener('click', function () {
+    resetCamera(true);
+  });
+
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    var onScheme = function () { readTheme(); draw(); };
+    if (mq.addEventListener) mq.addEventListener('change', onScheme);
+    else if (mq.addListener) mq.addListener(onScheme);
+  }
+
+  window.addEventListener('resize', resize);
+
+  window.nvNoteGraph = {
+    update: function (payload) {
+      if (!payload) return;
+      if (payload.state === 'disabled') {
+        showStatus('Track Backlinks is off', 'Turn on "Track Backlinks" in Settings \u2192 Editing to build the note graph.');
+      } else if (payload.state === 'indexing') {
+        showStatus('Indexing notes\u2026', 'Building the link index for this library.');
+      } else if (payload.state === 'noSelection') {
+        showStatus('Select a single note', 'Choose one note in nvALT to view its connections.');
+      } else if (payload.state === 'empty') {
+        var t = payload.title ? ('\u201c' + payload.title + '\u201d') : 'This note';
+        showStatus('No linked notes', t + ' has no outgoing wiki links or backlinks yet.');
+      } else if (payload.state === 'ready' && payload.graph) {
+        loadGraph(payload.graph);
+      }
+    }
+  };
+
+  readTheme();
+  resize();
+})();
+</script>
+</body>
+</html>

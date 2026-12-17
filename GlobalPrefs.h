@@ -129,6 +129,8 @@ BOOL ColorsEqualWith8BitChannels(NSColor *c1, NSColor *c2);
 - (BOOL)confirmNoteDeletion;
 - (void)setPreserveFileIdentityWhenSaving:(BOOL)value sender:(id)sender;
 - (BOOL)preserveFileIdentityWhenSaving;
+- (void)setTrackBacklinks:(BOOL)value sender:(id)sender;
+- (BOOL)trackBacklinks;
 - (void)setLogsErrorsAndWarnings:(BOOL)value sender:(id)sender;
 - (BOOL)logsErrorsAndWarnings;
 - (void)setLogsAllDiagnosticMessages:(BOOL)value sender:(id)sender;

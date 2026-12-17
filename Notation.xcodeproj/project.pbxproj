@@ -30,6 +30,9 @@
 		A4B1C0031F12160000000003 /* BacklinkParse.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0021F12160000000002 /* BacklinkParse.m */; };
 		A4B1C0061F12160000000006 /* BacklinkIndex.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0051F12160000000005 /* BacklinkIndex.m */; };
 		A4B1C0091F12160000000009 /* BacklinkStrip.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0081F12160000000008 /* BacklinkStrip.m */; };
+		A4B1C0121F12170000000012 /* NoteGraph.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0111F12170000000011 /* NoteGraph.m */; };
+		A4B1C0151F12170000000015 /* NoteGraphController.m in Sources */ = {isa = PBXBuildFile; fileRef = A4B1C0141F12170000000014 /* NoteGraphController.m */; };
+		A4B1C0171F12170000000017 /* note-graph.html in Resources */ = {isa = PBXBuildFile; fileRef = A4B1C0161F12170000000016 /* note-graph.html */; };
 		C4E1AA031F0B000100000003 /* PreviewRender.m in Sources */ = {isa = PBXBuildFile; fileRef = C4E1AA021F0B000100000002 /* PreviewRender.m */; };
 		A8C3EE031F11000100000001 /* NoteLayout.m in Sources */ = {isa = PBXBuildFile; fileRef = A8C3EE021F11000100000001 /* NoteLayout.m */; };
 		C4E1AA051F0B000100000005 /* preview-js in Resources */ = {isa = PBXBuildFile; fileRef = C4E1AA041F0B000100000004 /* preview-js */; };
@@ -359,6 +362,11 @@
 		A4B1C0051F12160000000005 /* BacklinkIndex.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BacklinkIndex.m; sourceTree = "<group>"; };
 		A4B1C0071F12160000000007 /* BacklinkStrip.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BacklinkStrip.h; sourceTree = "<group>"; };
 		A4B1C0081F12160000000008 /* BacklinkStrip.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = BacklinkStrip.m; sourceTree = "<group>"; };
+		A4B1C0101F12170000000010 /* NoteGraph.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NoteGraph.h; sourceTree = "<group>"; };
+		A4B1C0111F12170000000011 /* NoteGraph.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = NoteGraph.m; sourceTree = "<group>"; };
+		A4B1C0131F12170000000013 /* NoteGraphController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NoteGraphController.h; sourceTree = "<group>"; };
+		A4B1C0141F12170000000014 /* NoteGraphController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = NoteGraphController.m; sourceTree = "<group>"; };
+		A4B1C0161F12170000000016 /* note-graph.html */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.html; path = "note-graph.html"; sourceTree = "<group>"; };
 		C4E1AA011F0B000100000001 /* PreviewRender.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PreviewRender.h; sourceTree = "<group>"; };
 		C4E1AA021F0B000100000002 /* PreviewRender.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PreviewRender.m; sourceTree = "<group>"; };
 		A8C3EE011F11000100000001 /* NoteLayout.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NoteLayout.h; sourceTree = "<group>"; };
@@ -958,6 +966,10 @@
 				A4B1C0051F12160000000005 /* BacklinkIndex.m */,
 				A4B1C0071F12160000000007 /* BacklinkStrip.h */,
 				A4B1C0081F12160000000008 /* BacklinkStrip.m */,
+				A4B1C0101F12170000000010 /* NoteGraph.h */,
+				A4B1C0111F12170000000011 /* NoteGraph.m */,
+				A4B1C0131F12170000000013 /* NoteGraphController.h */,
+				A4B1C0141F12170000000014 /* NoteGraphController.m */,
 				C4E1AA011F0B000100000001 /* PreviewRender.h */,
 				C4E1AA021F0B000100000002 /* PreviewRender.m */,
 				A8C3EE011F11000100000001 /* NoteLayout.h */,
@@ -1336,6 +1348,7 @@
 				934C3FAF14FDA069000D14BA /* customclean.css */,
 				934C3FB014FDA069000D14BA /* template.html */,
 				C4E1AA041F0B000100000004 /* preview-js */,
+				A4B1C0161F12170000000016 /* note-graph.html */,
 				934C3FB114FDA069000D14BA /* templateclean.html */,
 				5C49E553131C72FD00696B68 /* dsa_pub.pem */,
 				21813561105AF27400A0AE18 /* Acknowledgments.txt */,
@@ -1637,6 +1650,7 @@
 				5C96F501131C2F9500A2E4AC /* TabClose_Front.tif in Resources */,
 				5C96F616131C380100A2E4AC /* Textile_2.12 in Resources */,
 				C4E1AA051F0B000100000005 /* preview-js in Resources */,
+				A4B1C0171F12170000000017 /* note-graph.html in Resources */,
 				5C96F61C131C380C00A2E4AC /* Markdown_1.0.1 in Resources */,
 				5C96F709131C49D400A2E4AC /* TransparentButtonFillN.tiff in Resources */,
 				5C96F70B131C49D400A2E4AC /* TransparentButtonLeftN.tiff in Resources */,
@@ -1765,6 +1779,8 @@
 				A4B1C0031F12160000000003 /* BacklinkParse.m in Sources */,
 				A4B1C0061F12160000000006 /* BacklinkIndex.m in Sources */,
 				A4B1C0091F12160000000009 /* BacklinkStrip.m in Sources */,
+				A4B1C0121F12170000000012 /* NoteGraph.m in Sources */,
+				A4B1C0151F12170000000015 /* NoteGraphController.m in Sources */,
 				C4E1AA031F0B000100000003 /* PreviewRender.m in Sources */,
 				A8C3EE031F11000100000001 /* NoteLayout.m in Sources */,
 				21DC788F097894B600E59B09 /* NSCollection_utils.m in Sources */,

@@ -90,6 +90,7 @@
 - (IBAction)changedSoftTabs:(id)sender;
 - (IBAction)changedEnterInListRenamesNote:(id)sender;
 - (IBAction)changedAutoFormatsListBullets:(id)sender;
+- (IBAction)changedTrackBacklinks:(id)sender;
 - (IBAction)changedUseMarkdownImport:(id)sender;
 - (IBAction)changedUseReadability:(id)sender;
 - (IBAction)changedShowGrid:(id)sender;

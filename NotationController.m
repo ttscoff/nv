@@ -24,6 +24,7 @@
 #import "AppController.h"
 #import "NotationController.h"
 #import "BacklinkParse.h"
+#import "NoteGraph.h"
 #import "NSFileManager+DirectoryLocations.h"
 #import "NSCollection_utils.h"
 #import "NoteObject.h"
@@ -1160,12 +1161,14 @@ bail:
 	}
 
 	noteID = [self backlinkNoteID:aNoteObject];
-	if (backlinksRebuilding && noteID)
-		[backlinksRemovedDuringRebuild addObject:noteID];
-	[backlinkIndex removeNoteID:noteID];
-	if (!backlinksRebuilding) {
-		[self scheduleBacklinkSave];
-		[self postBacklinksChanged];
+	if (backlinkIndex && [[GlobalPrefs defaultPrefs] trackBacklinks]) {
+		if (backlinksRebuilding && noteID)
+			[backlinksRemovedDuringRebuild addObject:noteID];
+		[backlinkIndex removeNoteID:noteID];
+		if (!backlinksRebuilding) {
+			[self scheduleBacklinkSave];
+			[self postBacklinksChanged];
+		}
 	}
 
     //reset linking labels and their notes
@@ -1742,7 +1745,7 @@ bail:
 
 - (void)backlinksNoteDidChange:(NoteObject *)note immediate:(BOOL)immediate {
 	NSString *noteID = [self backlinkNoteID:note];
-	if (!backlinkIndex || !noteID)
+	if (!backlinkIndex || !noteID || ![[GlobalPrefs defaultPrefs] trackBacklinks])
 		return;
 	if (backlinksRebuilding) {
 		[backlinksRemovedDuringRebuild removeObject:noteID];
@@ -1765,6 +1768,8 @@ bail:
 }
 
 - (void)scheduleBacklinkEditForNote:(NoteObject *)note {
+	if (![[GlobalPrefs defaultPrefs] trackBacklinks])
+		return;
 	NoteObject *previous = backlinksTypingNote;
 	if (previous && previous != note) {
 		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(applyScheduledBacklinkEdit) object:nil];
@@ -1781,6 +1786,8 @@ bail:
 	NSMutableDictionary *modified = [NSMutableDictionary dictionary];
 	NSArray *stale;
 	NSUInteger i;
+	if (![[GlobalPrefs defaultPrefs] trackBacklinks])
+		return;
 	if (!backlinkIndex)
 		backlinkIndex = [[NVBacklinkIndex alloc] init];
 	if (!backlinksTouchedDuringRebuild)
@@ -1927,6 +1934,21 @@ bail:
 		[withTitles addObject:row];
 	}
 	return withTitles;
+}
+
+- (NSDictionary *)noteGraphForNote:(NoteObject *)note {
+	NSMutableDictionary *titles;
+	NSUInteger i;
+	if (backlinksRebuilding || !note || !backlinkIndex)
+		return nil;
+	titles = [NSMutableDictionary dictionaryWithCapacity:[allNotes count]];
+	for (i = 0; i < [allNotes count]; i++) {
+		NoteObject *each = [allNotes objectAtIndex:i];
+		NSString *nid = [self backlinkNoteID:each];
+		if (nid)
+			[titles setObject:titleOfNote(each) ? titleOfNote(each) : @"" forKey:nid];
+	}
+	return NVNoteGraphForCenter(backlinkIndex, [self backlinkNoteID:note], titles, NVNoteGraphDefaultNodeCap);
 }
 
 - (void)dealloc {

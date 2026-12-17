@@ -815,6 +815,56 @@ static void NVStyleFontSampleField(NSTextField *field) {
 	[button release];
 }
 
+- (void)addTrackBacklinksControl {
+	if (!editingView || [editingView viewWithTag:7333])
+		return;
+	CGFloat extra = 28.0;
+	NSArray *subviews = [[editingView subviews] copy];
+	NSMutableArray *savedMasks = [[NSMutableArray alloc] initWithCapacity:[subviews count]];
+	for (NSView *subview in subviews) {
+		[savedMasks addObject:[NSNumber numberWithUnsignedInteger:[subview autoresizingMask]]];
+		[subview setAutoresizingMask:NSViewNotSizable];
+	}
+	for (NSView *subview in subviews) {
+		NSRect frame = [subview frame];
+		frame.origin.y += extra;
+		[subview setFrame:frame];
+	}
+	NSRect viewFrame = [editingView frame];
+	viewFrame.size.height += extra;
+	[editingView setFrame:viewFrame];
+	NSUInteger maskIndex = 0;
+	for (NSView *subview in subviews)
+		[subview setAutoresizingMask:[[savedMasks objectAtIndex:maskIndex++] unsignedIntegerValue]];
+	[savedMasks release];
+	[subviews release];
+
+	NSButton *button = [[NSButton alloc] initWithFrame:NSMakeRect(18, 6, 330, 18)];
+	[button setButtonType:NSButtonTypeSwitch];
+	[button setTitle:NSLocalizedString(@"Track Backlinks", @"Editing settings checkbox")];
+	[button setToolTip:NSLocalizedString(@"Show a list of other notes that link back to the current note", @"Editing settings checkbox tooltip")];
+	[button setFont:[NSFont systemFontOfSize:[NSFont systemFontSize]]];
+	[button sizeToFit];
+	NSRect fitted = [button frame];
+	fitted.origin = NSMakePoint(18, 6);
+	fitted.size.height = 18;
+	CGFloat maxWidth = NSWidth([editingView frame]) - 28;
+	if (fitted.size.width > maxWidth)
+		fitted.size.width = maxWidth;
+	[button setFrame:fitted];
+	[button setTag:7333];
+	[button setTarget:self];
+	[button setAction:@selector(changedTrackBacklinks:)];
+	[button setState:[prefsController trackBacklinks]];
+	[button setAutoresizingMask:NSViewMaxYMargin | NSViewMaxXMargin];
+	[editingView addSubview:button];
+	[button release];
+}
+
+- (IBAction)changedTrackBacklinks:(id)sender {
+	[prefsController setTrackBacklinks:[(NSButton *)sender state] sender:self];
+}
+
 /* The Debug pane: what the app writes to the system log, and a way to look at it.
    Built here like the other added controls, so the six localized nibs stay as they are. */
 - (NSView *)debugView {
@@ -1267,6 +1317,7 @@ static void NVStyleFontSampleField(NSTextField *field) {
     [self addEnterInListControl];
     [self addAutoFormatListsControl];
     [self addListTitleFromHeadingControl];
+    [self addTrackBacklinksControl];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(themesDidChange:) name:NVThemesDidChangeNotification object:nil];
     [self previewNoteBodyFont];
 	[appShortcutField setStringValue:[[prefsController appActivationKeyCombo] description]];

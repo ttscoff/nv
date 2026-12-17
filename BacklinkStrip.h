@@ -1,7 +1,7 @@
 #import <Cocoa/Cocoa.h>
 
 static const CGFloat NVBacklinkHeaderHeight = 22.0;
-static const CGFloat NVBacklinkRowHeight = 36.0;
+static const CGFloat NVBacklinkRowHeight = 22.0;
 static const CGFloat NVBacklinkBodyMinimum = 120.0;
 
 static inline CGFloat NVBacklinkDefaultStripHeight(void) {
@@ -32,6 +32,7 @@ static inline CGFloat NVBacklinkClampedStripHeight(CGFloat saved, CGFloat paneHe
 
 @interface BacklinkStripView : NSView <NSTableViewDataSource, NSTableViewDelegate> {
 	NSButton *disclosure;
+	NSTextField *titleField;
 	NSTextField *statusField;
 	NSTableView *table;
 	NSScrollView *scroll;

@@ -9,6 +9,8 @@
 - (void)setLinks:(NSArray *)links forNoteID:(NSString *)noteID modified:(NSTimeInterval)modified;
 - (void)removeNoteID:(NSString *)noteID;
 - (NSArray *)rowsForTitle:(NSString *)title excludingNoteID:(NSString *)noteID;
+- (NSArray *)outgoingTargetsForNoteID:(NSString *)noteID;
+- (NSArray *)incomingNoteIDsForTitle:(NSString *)title;
 - (NSDictionary *)propertyList;
 - (BOOL)loadPropertyList:(NSDictionary *)plist;
 - (NSArray *)noteIDsMissingOrStaleAgainstModified:(NSDictionary *)modifiedByNoteID;

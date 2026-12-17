@@ -30,6 +30,7 @@
 #import "LinkReferenceCompletion.h"
 #import "BacklinkStrip.h"
 #import "BacklinkIndex.h"
+#import "NoteGraphController.h"
 
 @interface AppController (BacklinkStripHosting) <BacklinkStripDelegate>
 @end
@@ -106,6 +107,8 @@ static BOOL nvApplyingWindowChrome;
 
 @interface AppController ()
 - (void)applyImportURLMenuShortcut;
+- (void)installNoteGraphMenuItem;
+- (void)refreshNoteGraph;
 @end
 
 @implementation AppController
@@ -272,8 +275,6 @@ static BOOL nvApplyingWindowChrome;
 		RBSplitSubview *notePane = [backlinkSplit subviewAtPosition:0];
 		RBSplitSubview *stripPane = [backlinkSplit subviewAtPosition:1];
 		NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-		BOOL collapsed = [defaults boolForKey:@"BacklinksStripCollapsed"];
-		CGFloat paneHeight;
 		[notePane addSubview:(NSView *)textScrollView];
 		[(NSView *)textScrollView setFrame:[notePane bounds]];
 		[(NSView *)textScrollView setAutoresizingMask:(NSViewWidthSizable | NSViewHeightSizable)];
@@ -285,14 +286,10 @@ static BOOL nvApplyingWindowChrome;
 		[stripPane setCanCollapse:NO];
 		[splitSubview addSubview:backlinkSplit];
 		backlinkOpenHeight = [defaults floatForKey:@"BacklinksStripHeight"];
-		paneHeight = NSHeight([backlinkSplit frame]);
-		if (collapsed) {
-			[stripPane setMinDimension:NVBacklinkHeaderHeight andMaxDimension:NVBacklinkHeaderHeight];
-			[stripPane setDimension:NVBacklinkHeaderHeight];
-		} else {
-			[stripPane setMinDimension:NVBacklinkHeaderHeight andMaxDimension:MAX(NVBacklinkHeaderHeight, paneHeight - NVBacklinkBodyMinimum)];
-			[stripPane setDimension:NVBacklinkClampedStripHeight(backlinkOpenHeight, paneHeight, NO)];
-		}
+		/* Stay out of the note until a note actually has backlinks. */
+		[backlinkSplit setDividerThickness:0];
+		[stripPane setMinDimension:0 andMaxDimension:0];
+		[stripPane setDimension:0];
 		[backlinkSplit adjustSubviews];
 	}
     
@@ -439,6 +436,15 @@ void outletObjectAwoke(id sender) {
     [textView setupFontMenu];
     [prefsController registerAppActivationKeystrokeWithTarget:self selector:@selector(toggleNVActivation:)];
     [self applyImportURLMenuShortcut];
+    [self installNoteGraphMenuItem];
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"NoteGraphVisible"]) {
+        if (!noteGraphController) {
+            noteGraphController = [[NoteGraphController alloc] init];
+            [noteGraphController setDelegate:(id<NoteGraphControllerDelegate>)self];
+        }
+        [noteGraphController showGraphWindow];
+        [self refreshNoteGraph];
+    }
     [notationController updateLabelConnectionsAfterDecoding];
     [notationController checkIfNotationIsTrashed];
     [[SecureTextEntryManager sharedInstance] checkForIncompatibleApps];
@@ -607,6 +613,7 @@ void outletObjectAwoke(id sender) {
 	 @selector(setTableColumnsShowPreview:sender:),  //when to tell notationcontroller to generate or disable note-body previews
 	 @selector(setConfirmNoteDeletion:sender:),  //whether "delete note" should have an ellipsis
      @selector(setUseFinderTags:),  //whether nvalt should use findertags
+	 @selector(setTrackBacklinks:sender:),  //start or hide the backlinks strip without relaunching
 	 @selector(setAutoCompleteSearches:sender:), nil];   //when to tell notationcontroller to build its title-prefix connections
 	
 	[self performSelector:@selector(runDelayedUIActionsAfterLaunch) withObject:nil afterDelay:0.0];
@@ -717,7 +724,10 @@ terminateApp:
 
 		[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshBacklinks)
 													 name:NVBacklinkIndexDidChangeNotification object:notationController];
-		[notationController startBacklinkIndex];
+		if ([prefsController trackBacklinks])
+			[notationController startBacklinkIndex];
+		else
+			[self refreshBacklinks];
     }
 }
 
@@ -832,6 +842,9 @@ terminateApp:
         return gotMarked&&([[notesTableView selectedRowIndexes]count]>0);
     }else if (selector==@selector(togglePreview:)){        
           return (currentNote != nil);
+    }else if (selector==@selector(toggleNoteGraph:)){
+          [menuItem setState:(noteGraphController && [noteGraphController isVisible]) ? NSControlStateValueOn : NSControlStateValueOff];
+          return YES;
     }
 	return YES;
 }
@@ -1333,6 +1346,10 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 		
 	} else if ([selectorString isEqualToString:SEL_STR(setConfirmNoteDeletion:sender:)]) {
 		[self updateNoteMenus];
+	} else if ([selectorString isEqualToString:SEL_STR(setTrackBacklinks:sender:)]) {
+		if ([prefsController trackBacklinks])
+			[notationController startBacklinkIndex];
+		[self refreshBacklinks];
 	} else if ([selectorString isEqualToString:SEL_STR(setAutoCompleteSearches:sender:)]) {
 		if ([prefsController autoCompleteSearches])
 			[notationController updateTitlePrefixConnections];
@@ -1504,6 +1521,25 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 	[self cancelOperation:sender];
 }
 
+- (void)clearSearchFilterAndDeselect:(BOOL)deselect {
+	[field setStringValue:@""];
+	NSText *searchEditor = [field currentEditor];
+	if ([searchEditor isKindOfClass:[NSText class]])
+		[searchEditor setString:@""];
+	typedStringIsCached = NO;
+	[typedString release];
+	typedString = nil;
+	[self refreshVisibleSearchHighlights];
+	
+	if (deselect)
+		[notesTableView deselectAll:nil];
+	[notationController filterNotesFromString:@""];
+	/* Refilter can restore a viewing location from the short filtered
+	   list into the oldest end of the full list. Land at the top. */
+	[notesTableView scrollRowToVisible:0];
+	[[field cell] setShowsClearButton:NO];
+}
+
 - (void)cancelOperation:(id)sender {
 	//simulate a search for nothing
 	if ([window isKeyWindow]) {
@@ -1511,26 +1547,12 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
             [[NSNotificationCenter defaultCenter] postNotificationName:@"TextFinderShouldHide" object:self];
             return;
         }
-		[field setStringValue:@""];
-		NSText *searchEditor = [field currentEditor];
-		if ([searchEditor isKindOfClass:[NSText class]])
-			[searchEditor setString:@""];
-		typedStringIsCached = NO;
-		[typedString release];
-		typedString = nil;
-		[self refreshVisibleSearchHighlights];
-		
-		[notesTableView deselectAll:sender];//thiss
-		[notationController filterNotesFromString:@""];
-		/* Refilter can restore a viewing location from the short filtered
-		   list into the oldest end of the full list. Land at the top. */
-		[notesTableView scrollRowToVisible:0];
+		[self clearSearchFilterAndDeselect:YES];
 		//was here
         [self setDualFieldIsVisible:YES];
         //		[self _expandToolbar];
 		
 		[field selectText:sender];
-		[[field cell] setShowsClearButton:NO];
 	}
 }
 
@@ -2117,7 +2139,7 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
     //[self resetModTimers];
 	if (textObject == textView) {
 		[currentNote setContentString:[textView textStorage]];
-		if (currentNote)
+		if (currentNote && [prefsController trackBacklinks])
 			[notationController scheduleBacklinkEditForNote:currentNote];
 		[self postTextUpdate];
 		[self updateWordCount:(![prefsController showWordCount])];
@@ -2290,7 +2312,7 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 		
 		if (selectedNoteIndex == NSNotFound) {
 			NVLogInfo(@"Note was not visible--showing all notes and trying again");
-			[self cancelOperation:nil];
+			[self clearSearchFilterAndDeselect:NO];
 			
 			selectedNoteIndex = [notationController indexInFilteredListForNoteIdenticalTo:note];
 		}
@@ -2480,6 +2502,7 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 		}
     }
 	[[prefsController bookmarksController] updateBookmarksUI];
+	[self refreshBacklinks];
 }
 
 - (BOOL)isComposingInNote:(NoteObject *)note {
@@ -2647,6 +2670,8 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
     [notesScrollView release];
     [textScrollView release];
     [previewController release];
+    [noteGraphController setDelegate:nil];
+    [noteGraphController release];
 	[windowUndoManager release];
 	[dividerShader release];
 	[sparkleController release];
@@ -3074,6 +3099,16 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 	pane = [backlinkSplit subviewAtPosition:1];
 	if (!pane)
 		return;
+	if (!backlinkStripShown) {
+		[backlinkSplit setDividerThickness:0];
+		[pane setMinDimension:0 andMaxDimension:0];
+		[pane setDimension:0];
+		[backlinkStrip setHidden:YES];
+		[backlinkSplit adjustSubviews];
+		return;
+	}
+	[backlinkStrip setHidden:NO];
+	[backlinkSplit setDividerThickness:kSplitViewExpandedDividerThickness];
 	collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
 	paneHeight = NSHeight([backlinkSplit frame]);
 	if (collapsed) {
@@ -3094,21 +3129,75 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 	[[NSUserDefaults standardUserDefaults] setFloat:dim forKey:@"BacklinksStripHeight"];
 }
 
-- (void)refreshBacklinks {
-	BOOL collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
+- (void)installNoteGraphMenuItem {
+	NSMenu *viewMenu = [[[NSApp mainMenu] itemWithTag:VIEW_MENU_ID] submenu];
+	if (!viewMenu)
+		return;
+	if ([viewMenu indexOfItemWithTarget:self andAction:@selector(toggleNoteGraph:)] != -1)
+		return;
+	NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Toggle Note Graph", @"View menu item to show or hide the Note Graph window")
+												  action:@selector(toggleNoteGraph:)
+										   keyEquivalent:@"g"];
+	[item setKeyEquivalentModifierMask:(NSEventModifierFlagControl | NSEventModifierFlagCommand)];
+	[item setTarget:self];
+	NSInteger previewIdx = [viewMenu indexOfItemWithTarget:notesTableView andAction:@selector(toggleNoteBodyPreviews:)];
+	if (previewIdx != -1) {
+		[viewMenu insertItem:item atIndex:previewIdx + 1];
+	} else {
+		[viewMenu addItem:item];
+	}
+	[item release];
+}
+
+- (IBAction)toggleNoteGraph:(id)sender {
+	(void)sender;
+	if (!noteGraphController) {
+		noteGraphController = [[NoteGraphController alloc] init];
+		[noteGraphController setDelegate:(id<NoteGraphControllerDelegate>)self];
+	}
+	[noteGraphController toggleWindow:self];
+	if ([noteGraphController isVisible]) {
+		[self refreshNoteGraph];
+	}
+}
+
+- (void)refreshNoteGraph {
+	if (!noteGraphController || ![noteGraphController isVisible])
+		return;
+	if (![prefsController trackBacklinks]) {
+		[noteGraphController showDisabled];
+		return;
+	}
 	if (!currentNote) {
-		[backlinkStrip showRows:[NSArray array] status:@"Select a single note" count:0 collapsed:collapsed];
+		[noteGraphController showNoSelection];
 		return;
 	}
 	if ([notationController backlinksRebuilding]) {
-		[backlinkStrip showRows:[NSArray array] status:@"Indexing notes..." count:0 collapsed:collapsed];
+		[noteGraphController showIndexing];
 		return;
 	}
-	NSArray *rows = [notationController backlinkRowsForNote:currentNote];
-	if (![rows count])
-		[backlinkStrip showRows:[NSArray array] status:@"No notes link here" count:0 collapsed:collapsed];
-	else
-		[backlinkStrip showRows:rows status:nil count:[rows count] collapsed:collapsed];
+	[noteGraphController showGraph:[notationController noteGraphForNote:currentNote] title:titleOfNote(currentNote)];
+}
+
+- (void)refreshBacklinks {
+	BOOL collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
+	NSArray *rows = nil;
+	[self refreshNoteGraph];
+	if (![prefsController trackBacklinks]) {
+		backlinkStripShown = NO;
+		[self clampBacklinkStripHeight];
+		return;
+	}
+	if (currentNote && notationController && ![notationController backlinksRebuilding])
+		rows = [notationController backlinkRowsForNote:currentNote];
+	if (![rows count]) {
+		backlinkStripShown = NO;
+		[self clampBacklinkStripHeight];
+		return;
+	}
+	backlinkStripShown = YES;
+	[backlinkStrip showRows:rows status:nil count:[rows count] collapsed:collapsed];
+	[self clampBacklinkStripHeight];
 }
 
 - (void)backlinkStrip:(BacklinkStripView *)strip changedCollapsed:(BOOL)collapsed height:(CGFloat)height {
@@ -3121,7 +3210,7 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 	[self refreshBacklinks];
 }
 
-- (void)backlinkStrip:(BacklinkStripView *)strip openNoteID:(NSString *)noteID {
+- (void)openBacklinkNoteID:(NSString *)noteID {
 	NoteObject *note = nil;
 	NSUInteger i;
 	NSArray *notes = [notationController notes];
@@ -3138,6 +3227,16 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 	[self revealNote:note options:NVDefaultReveal];
 }
 
+- (void)backlinkStrip:(BacklinkStripView *)strip openNoteID:(NSString *)noteID {
+	(void)strip;
+	[self openBacklinkNoteID:noteID];
+}
+
+- (void)noteGraphController:(NoteGraphController *)controller openNoteID:(NSString *)noteID {
+	(void)controller;
+	[self openBacklinkNoteID:noteID];
+}
+
 - (void)didAdjustSubviews:(RBSplitView*)sender {
 	if (sender == splitView) {
 		[self alignSearchFieldWithEditor];
@@ -3149,7 +3248,12 @@ static void NVStretchFullBleedAncestors(NSView *view, CGFloat targetWidth) {
 
 - (void)splitView:(RBSplitView*)sender wasResizedFrom:(CGFloat)oldDimension to:(CGFloat)newDimension {
 	if (sender == backlinkSplit) {
-		BOOL collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
+		BOOL collapsed;
+		if (!backlinkStripShown) {
+			[self clampBacklinkStripHeight];
+			return;
+		}
+		collapsed = [[NSUserDefaults standardUserDefaults] boolForKey:@"BacklinksStripCollapsed"];
 		CGFloat dim = [[backlinkSplit subviewAtPosition:1] dimension];
 		CGFloat preferred = backlinkOpenHeight > 0.0 ? backlinkOpenHeight : NVBacklinkDefaultStripHeight();
 		/* The live dimension is still the previous height. A short pane squeezes

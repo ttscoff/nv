@@ -104,6 +104,7 @@ static NSString *UsesMarkdownCompletions = @"UsesMarkdownCompletions";
 static NSString *UseFinderTagsKey = @"UseFinderTags";
 static NSString *UseSmartInsertDeleteKey = @"UseSmartInsertDelete";
 static NSString *PreserveFileIdentityWhenSavingKey = @"PreserveFileIdentityWhenSaving";
+static NSString *TrackBacklinksKey = @"TrackBacklinks";
 //static NSString *PasteClipboardOnNewNoteKey = @"PasteClipboardOnNewNote";
 
 //these 4 strings manually localized
@@ -153,6 +154,7 @@ static void sendCallbacksForGlobalPrefs(GlobalPrefs* self, SEL selector, id orig
 			[NSNumber numberWithBool:YES], EnterInListRenamesNoteKey,
 			[NSNumber numberWithBool:YES], ConfirmNoteDeletionKey,
 			[NSNumber numberWithBool:NO], PreserveFileIdentityWhenSavingKey,
+			[NSNumber numberWithBool:NO], TrackBacklinksKey,
 			[NSNumber numberWithBool:YES], LogErrorsAndWarningsKey,
 			[NSNumber numberWithBool:NO], LogAllDiagnosticMessagesKey,
 			[NSNumber numberWithBool:YES], CheckSpellingInNoteBodyKey, 
@@ -402,6 +404,15 @@ static void sendCallbacksForGlobalPrefs(GlobalPrefs* self, SEL selector, id orig
 
 - (BOOL)preserveFileIdentityWhenSaving {
 	return [defaults boolForKey:PreserveFileIdentityWhenSavingKey];
+}
+
+- (void)setTrackBacklinks:(BOOL)value sender:(id)sender {
+	[defaults setBool:value forKey:TrackBacklinksKey];
+	SEND_CALLBACKS();
+}
+
+- (BOOL)trackBacklinks {
+	return [defaults boolForKey:TrackBacklinksKey];
 }
 
 - (void)setLogsErrorsAndWarnings:(BOOL)value sender:(id)sender {

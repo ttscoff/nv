@@ -7,13 +7,24 @@
 	if ((self = [super initWithFrame:frame])) {
 		openHeight = NVBacklinkDefaultStripHeight();
 		rows = [[NSArray alloc] init];
-		disclosure = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(frame), NVBacklinkHeaderHeight)];
-		[disclosure setButtonType:NSButtonTypeOnOff];
-		[disclosure setBezelStyle:NSBezelStyleDisclosure];
-		[disclosure setTitle:@"Backlinks"];
+		disclosure = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, NVBacklinkHeaderHeight, NVBacklinkHeaderHeight)];
+		[disclosure setBordered:NO];
+		[disclosure setButtonType:NSButtonTypeMomentaryChange];
+		[disclosure setImagePosition:NSImageOnly];
+		[disclosure setTitle:@""];
+		[disclosure setImage:[NSImage imageWithSystemSymbolName:@"chevron.down" accessibilityDescription:@"Collapse backlinks"]];
 		[disclosure setTarget:self];
 		[disclosure setAction:@selector(toggle:)];
 		[self addSubview:disclosure];
+		titleField = [[NSTextField alloc] initWithFrame:NSZeroRect];
+		[titleField setEditable:NO];
+		[titleField setSelectable:NO];
+		[titleField setBezeled:NO];
+		[titleField setDrawsBackground:NO];
+		[titleField setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
+		[titleField setTextColor:[NSColor labelColor]];
+		[titleField setStringValue:@"Backlinks"];
+		[self addSubview:titleField];
 		statusField = [[NSTextField alloc] initWithFrame:NSZeroRect];
 		[statusField setEditable:NO];
 		[statusField setSelectable:NO];
@@ -40,8 +51,8 @@
 			NSTextFieldCell *cell = [[NSTextFieldCell alloc] init];
 			[cell setEditable:NO];
 			[cell setSelectable:NO];
-			[cell setWraps:YES];
-			[cell setUsesSingleLineMode:NO];
+			[cell setWraps:NO];
+			[cell setUsesSingleLineMode:YES];
 			[cell setLineBreakMode:NSLineBreakByTruncatingTail];
 			[cell setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
 			[column setDataCell:cell];
@@ -63,6 +74,7 @@
 	[rows release];
 	[status release];
 	[disclosure release];
+	[titleField release];
 	[statusField release];
 	[table release];
 	[scroll release];
@@ -76,7 +88,9 @@
 - (void)resizeSubviewsWithOldSize:(NSSize)oldSize {
 	NSRect bounds = [self bounds];
 	NSRect body = bounds;
-	[disclosure setFrame:NSMakeRect(0, NSHeight(bounds) - NVBacklinkHeaderHeight, NSWidth(bounds), NVBacklinkHeaderHeight)];
+	CGFloat headerY = NSHeight(bounds) - NVBacklinkHeaderHeight;
+	[disclosure setFrame:NSMakeRect(2, headerY, NVBacklinkHeaderHeight, NVBacklinkHeaderHeight)];
+	[titleField setFrame:NSMakeRect(NVBacklinkHeaderHeight + 4, headerY, MAX(0, NSWidth(bounds) - NVBacklinkHeaderHeight - 8), NVBacklinkHeaderHeight)];
 	body.size.height = MAX(0, NSHeight(bounds) - NVBacklinkHeaderHeight);
 	[statusField setFrame:NSInsetRect(body, 8, 4)];
 	[scroll setFrame:body];
@@ -92,10 +106,11 @@
 	linkCount = count;
 	collapsed = isCollapsed;
 	if (status || linkCount == 0)
-		[disclosure setTitle:@"Backlinks"];
+		[titleField setStringValue:@"Backlinks"];
 	else
-		[disclosure setTitle:[NSString stringWithFormat:@"Backlinks (%lu)", (unsigned long)linkCount]];
-	[disclosure setState:collapsed ? NSControlStateValueOff : NSControlStateValueOn];
+		[titleField setStringValue:[NSString stringWithFormat:@"Backlinks (%lu)", (unsigned long)linkCount]];
+	[disclosure setImage:[NSImage imageWithSystemSymbolName:(collapsed ? @"chevron.right" : @"chevron.down")
+								 accessibilityDescription:(collapsed ? @"Expand backlinks" : @"Collapse backlinks")]];
 	[statusField setStringValue:status ? status : @""];
 	[statusField setHidden:status == nil];
 	[scroll setHidden:status != nil];
@@ -116,11 +131,10 @@
 - (id)tableView:(NSTableView *)aTable objectValueForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
 	NSDictionary *item = [rows objectAtIndex:(NSUInteger)row];
 	NSString *title = [item objectForKey:@"title"];
-	NSString *line = [item objectForKey:@"line"];
 	NSUInteger count = [[item objectForKey:@"count"] unsignedIntegerValue];
 	if (count > 1)
-		title = [NSString stringWithFormat:@"%@ (%lu)", title ? title : @"", (unsigned long)count];
-	return [NSString stringWithFormat:@"%@\n%@", title ? title : @"", line ? line : @""];
+		return [NSString stringWithFormat:@"%@ (%lu)", title ? title : @"", (unsigned long)count];
+	return title ? title : @"";
 }
 
 - (void)tableViewSelectionDidChange:(NSNotification *)notification {

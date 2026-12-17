@@ -89,6 +89,33 @@
 	return rows;
 }
 
+- (NSArray *)outgoingTargetsForNoteID:(NSString *)noteID {
+	NSArray *links;
+	NSMutableArray *targets;
+	NSUInteger i;
+	if (!noteID)
+		return [NSArray array];
+	links = [linksByNoteID objectForKey:noteID];
+	if (![links count])
+		return [NSArray array];
+	targets = [NSMutableArray arrayWithCapacity:[links count]];
+	for (i = 0; i < [links count]; i++) {
+		NSString *target = [[links objectAtIndex:i] objectForKey:@"target"];
+		if ([target length])
+			[targets addObject:target];
+	}
+	return targets;
+}
+
+- (NSArray *)incomingNoteIDsForTitle:(NSString *)title {
+	NSString *key = NVBacklinkKeyForTitle(title);
+	NSArray *ids;
+	if (![key length])
+		return [NSArray array];
+	ids = [noteIDsByTarget objectForKey:key];
+	return ids ? [[ids copy] autorelease] : [NSArray array];
+}
+
 - (NSDictionary *)propertyList {
 	NSMutableDictionary *notes = [NSMutableDictionary dictionary];
 	NSEnumerator *keys = [linksByNoteID keyEnumerator];

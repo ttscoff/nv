@@ -37,6 +37,7 @@
 @class ETScrollView;
 @class ETNoteScrollView;
 @class BacklinkStripView;
+@class NoteGraphController;
 
 #ifndef MarkdownPreview
 #define MarkdownPreview 13371
@@ -83,6 +84,7 @@
 	RBSplitView *backlinkSplit;
 	BacklinkStripView *backlinkStrip;
 	CGFloat backlinkOpenHeight;
+	BOOL backlinkStripShown;
     IBOutlet ETScrollView *notesScrollView;
     IBOutlet ETNoteScrollView *textScrollView;
     IBOutlet NotesTableView *notesTableView;
@@ -122,6 +124,7 @@
 	NSArray *savedSelectedNotes;
 	BOOL hasLaunched;
     PreviewController *previewController;
+    NoteGraphController *noteGraphController;
     NSWindow *shortcutsHelpWindow;
     // IBOutlet NSMenuItem *markdownPreview;
     IBOutlet NSMenuItem *multiMarkdownPreview;
@@ -230,6 +233,7 @@ void outletObjectAwoke(id sender);
 - (IBAction)previewNoteWithMarked:(id)sender;
 - (IBAction)openMarkedStreamingPreview:(id)sender;
 - (IBAction)togglePreview:(id)sender;
+- (IBAction)toggleNoteGraph:(id)sender;
 - (IBAction)toggleSourceView:(id)sender;
 - (IBAction)savePreview:(id)sender;
 - (IBAction)openCustomPreviewFolder:(id)sender;
