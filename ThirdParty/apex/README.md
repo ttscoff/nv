@@ -1,5 +1,5 @@
 
-[![Version: 1.1.46](https://img.shields.io/badge/Version-1.1.46-528c9e)](https://github.com/ApexMarkdown/apex/releases/latest) ![](https://img.shields.io/badge/CMake-064F8C?style=for-the-badge&logo=cmake&logoColor=white) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) <!--TESTS_BADGE-->![Tests passing 0/2372](https://img.shields.io/badge/Tests-0/2372-f97373)<!--END TESTS_BADGE-->
+[![Version: 1.1.61](https://img.shields.io/badge/Version-1.1.61-528c9e)](https://github.com/ApexMarkdown/apex/releases/latest) ![](https://img.shields.io/badge/CMake-064F8C?style=for-the-badge&logo=cmake&logoColor=white) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) <!--TESTS_BADGE-->![Tests passing 0/2562](https://img.shields.io/badge/Tests-0/2562-f97373)<!--END TESTS_BADGE-->
 
 
 # Apex
@@ -339,7 +339,7 @@ See [Command Line Options](https://github.com/ApexMarkdown/apex/wiki/Command-Lin
 ### All Options
 
 ```
-Apex Markdown Processor v1.1.46
+Apex Markdown Processor v1.1.61
 One Markdown processor to rule them all
 
 Project homepage: https://github.com/ApexMarkdown/apex
@@ -379,6 +379,7 @@ Options:
   -e, --extract-meta-value KEY  Print one metadata value for KEY and exit (uses merged metadata from files, last wins)
   --id-format FORMAT      Header ID format: gfm (default), mmd, or kramdown
                           (modes auto-set format; use this to override in unified mode)
+  --[no-]mmd-header-id    Trailing [id] on a heading is a header id (on in mmd and unified; a space inside the brackets keeps the text)
   --[no-]includes        Enable file inclusion (enabled by default in unified mode)
   --indices               Enable index processing (mmark, TextIndex, and Leanpub syntax)
   --install-plugin ID    Install plugin by id from directory, or by Git URL/GitHub shorthand (user/repo)

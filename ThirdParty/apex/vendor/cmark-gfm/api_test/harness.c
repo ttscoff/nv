@@ -1,3 +1,4 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #define _DEFAULT_SOURCE
 #include <stdarg.h>
 #include <stdio.h>

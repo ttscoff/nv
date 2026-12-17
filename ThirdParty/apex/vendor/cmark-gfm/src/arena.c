@@ -1,8 +1,9 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
-#include "cmark-gfm.h"
-#include "cmark-gfm-extension_api.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
 
 static struct arena_chunk {
   size_t sz, used;

@@ -9,9 +9,9 @@
 #include <ctype.h>
 #include <stdbool.h>
 
-#include "parser.h"
-#include "inlines.h"
-#include "html.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/inlines.h"
+#include "apex_cmark/html.h"
 
 /* Special inline character for wiki links */
 __attribute__((unused))

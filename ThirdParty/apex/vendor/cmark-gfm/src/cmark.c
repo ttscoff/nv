@@ -1,11 +1,12 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <assert.h>
 #include <stdio.h>
-#include "registry.h"
-#include "node.h"
-#include "houdini.h"
-#include "cmark-gfm.h"
-#include "buffer.h"
+#include "apex_cmark/registry.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/houdini.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/buffer.h"
 
 cmark_node_type CMARK_NODE_LAST_BLOCK = CMARK_NODE_FOOTNOTE_DEFINITION;
 cmark_node_type CMARK_NODE_LAST_INLINE = CMARK_NODE_FOOTNOTE_REFERENCE;

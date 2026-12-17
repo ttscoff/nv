@@ -1,7 +1,8 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include "tasklist.h"
-#include <parser.h>
-#include <render.h>
-#include <html.h>
+#include "apex_cmark/parser.h"
+#include "apex_cmark/render.h"
+#include "apex_cmark/html.h"
 #include "ext_scanners.h"
 
 typedef enum {

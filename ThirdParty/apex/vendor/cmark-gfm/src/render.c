@@ -1,11 +1,12 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
-#include "buffer.h"
-#include "chunk.h"
-#include "cmark-gfm.h"
-#include "utf8.h"
-#include "render.h"
-#include "node.h"
-#include "syntax_extension.h"
+#include "apex_cmark/buffer.h"
+#include "apex_cmark/chunk.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/utf8.h"
+#include "apex_cmark/render.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/syntax_extension.h"
 
 static CMARK_INLINE void S_cr(cmark_renderer *renderer) {
   if (renderer->need_cr < 1) {

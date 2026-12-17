@@ -1,7 +1,8 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include "autolink.h"
-#include <parser.h>
+#include "apex_cmark/parser.h"
 #include <string.h>
-#include <utf8.h>
+#include "apex_cmark/utf8.h"
 #include <stddef.h>
 
 #if defined(_WIN32)

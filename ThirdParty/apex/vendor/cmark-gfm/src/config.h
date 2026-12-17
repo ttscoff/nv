@@ -1,3 +1,4 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #ifndef CMARK_CONFIG_H
 #define CMARK_CONFIG_H
 

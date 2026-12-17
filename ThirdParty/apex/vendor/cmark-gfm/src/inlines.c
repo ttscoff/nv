@@ -1,18 +1,19 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 
-#include "cmark_ctype.h"
+#include "apex_cmark/cmark_ctype.h"
 #include "config.h"
-#include "node.h"
-#include "parser.h"
-#include "references.h"
-#include "cmark-gfm.h"
-#include "houdini.h"
-#include "utf8.h"
-#include "scanners.h"
-#include "inlines.h"
-#include "syntax_extension.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/references.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/houdini.h"
+#include "apex_cmark/utf8.h"
+#include "apex_cmark/scanners.h"
+#include "apex_cmark/inlines.h"
+#include "apex_cmark/syntax_extension.h"
 
 static const char *EMDASH = "\xE2\x80\x94";
 static const char *ENDASH = "\xE2\x80\x93";
@@ -1467,7 +1468,11 @@ static int parse_inline(cmark_parser *parser, subject *subj, cmark_node *parent,
     new_inl = handle_backticks(subj, options);
     break;
   case '\\':
-    new_inl = handle_backslash(parser, subj);
+    /* Extensions (Apex math) see \( \) and \[ \] before punctuation is escaped. */
+    new_inl = try_extensions(parser, parent, c, subj);
+    if (new_inl == NULL) {
+      new_inl = handle_backslash(parser, subj);
+    }
     break;
   case '&':
     new_inl = handle_entity(subj);

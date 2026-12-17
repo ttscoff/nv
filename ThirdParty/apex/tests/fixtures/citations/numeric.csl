@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style>
+  <category citation-format="numeric"/>
+  <citation collapse="citation-number">
+    <layout vertical-align="sup" delimiter=",">
+      <text variable="citation-number"/>
+    </layout>
+  </citation>
+  <bibliography>
+    <layout suffix=".">
+      <text variable="citation-number" suffix="."/>
+    </layout>
+  </bibliography>
+</style>

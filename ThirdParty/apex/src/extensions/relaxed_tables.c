@@ -87,6 +87,114 @@ static size_t skip_wiki_link(const char *line, size_t len, size_t i) {
     return i;
 }
 
+/* If an inline link [label](dest) or [label][id] opens at i and closes on
+ * this line, return the index of its last character. Pipes in the label or
+ * destination are not cell separators. An autolinked URL is this form. */
+static size_t skip_inline_link(const char *line, size_t len, size_t i) {
+    if (i >= len || line[i] != '[') return i;
+    if (i + 1 < len && line[i + 1] == '[') return i;
+
+    size_t j = i + 1;
+    int depth = 1;
+    while (j < len && depth > 0) {
+        if (line[j] == '\\' && j + 1 < len) {
+            j += 2;
+            continue;
+        }
+        if (line[j] == '[') depth++;
+        else if (line[j] == ']') depth--;
+        if (depth == 0) break;
+        j++;
+    }
+    if (j >= len || line[j] != ']') return i;
+
+    if (j + 1 < len && line[j + 1] == '(') {
+        size_t p = j + 2;
+        int paren = 1;
+        char quote = 0;
+        while (p < len && paren > 0) {
+            char c = line[p];
+            if (quote) {
+                if (c == '\\' && p + 1 < len) {
+                    p += 2;
+                    continue;
+                }
+                if (c == quote) quote = 0;
+                p++;
+                continue;
+            }
+            if (c == '"' || c == '\'') {
+                quote = c;
+                p++;
+                continue;
+            }
+            if (c == '(') paren++;
+            else if (c == ')') {
+                paren--;
+                if (paren == 0) return p;
+            }
+            p++;
+        }
+        return i;
+    }
+
+    if (j + 1 < len && line[j + 1] == '[') {
+        size_t p = j + 2;
+        while (p < len && line[p] != ']') p++;
+        if (p < len && line[p] == ']') return p;
+        return i;
+    }
+
+    return j;
+}
+
+/* Past a raw HTML tag on this line, so a pipe in an attribute is not a cell. */
+static size_t skip_html_tag(const char *line, size_t len, size_t i) {
+    if (i >= len || line[i] != '<') return i;
+    size_t p = i + 1;
+    if (p < len && line[p] == '/') p++;
+    if (p >= len || !isalpha((unsigned char)line[p])) return i;
+
+    char quote = 0;
+    for (; p < len; p++) {
+        if (quote) {
+            if (line[p] == quote) quote = 0;
+        } else if (line[p] == '"' || line[p] == '\'') {
+            quote = line[p];
+        } else if (line[p] == '>') {
+            return p;
+        }
+    }
+    return i;
+}
+
+/* Last character of a bare URL at i, or i if read is not one. */
+static size_t skip_bare_url(const char *line, size_t len, size_t i) {
+    if (i > 0 && isalnum((unsigned char)line[i - 1])) return i;
+    static const char *const schemes[] = {
+        "https://", "http://", "ftp://", "file://", "mailto:", NULL
+    };
+    for (int s = 0; schemes[s]; s++) {
+        size_t n = strlen(schemes[s]);
+        if (i + n <= len && strncmp(line + i, schemes[s], n) == 0) {
+            size_t j = i + n;
+            while (j < len && line[j] != ' ' && line[j] != '\t' && line[j] != '<') j++;
+            if (j > i) return j - 1;
+        }
+    }
+    return i;
+}
+
+static size_t skip_non_cell(const char *line, size_t len, size_t i) {
+    size_t end = skip_wiki_link(line, len, i);
+    if (end != i) return end;
+    end = skip_inline_link(line, len, i);
+    if (end != i) return end;
+    end = skip_html_tag(line, len, i);
+    if (end != i) return end;
+    return skip_bare_url(line, len, i);
+}
+
 static int count_columns(const char *line, size_t len) {
     if (!line || len == 0) return -1;
 
@@ -101,9 +209,13 @@ static int count_columns(const char *line, size_t len) {
 
     bool starts_with_pipe = (start < len && line[start] == '|');
 
-    /* Count pipes */
+    /* Count pipes that separate cells. Pipes inside links and URLs do not. */
     for (size_t i = start; i < len; i++) {
-        i = skip_wiki_link(line, len, i);
+        size_t skipped = skip_non_cell(line, len, i);
+        if (skipped != i) {
+            i = skipped;
+            continue;
+        }
         if (line[i] == '|') {
             has_pipe = true;
             pipe_count++;
@@ -337,7 +449,7 @@ static bool is_table_row(const char *line, size_t len) {
     bool has_content = false;
 
     for (size_t i = 0; i < len; i++) {
-        size_t link_end = skip_wiki_link(line, len, i);
+        size_t link_end = skip_non_cell(line, len, i);
         if (link_end != i) {
             has_content = true;
             i = link_end;

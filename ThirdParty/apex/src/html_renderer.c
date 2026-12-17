@@ -1261,6 +1261,7 @@ char *apex_inject_header_ids(const char *html, cmark_node *document, bool genera
                         if (id) {
                             memcpy(id, id_start, id_len);
                             id[id_len] = '\0';
+                            apex_limit_header_id(id);
                         }
                     }
                 }
@@ -1441,16 +1442,31 @@ char *apex_inject_header_ids(const char *html, cmark_node *document, bool genera
                 remaining -= tag_len;
                 read = tag_end + 1;
 
-                /* Inject anchor tag after the header tag */
-                char anchor_tag[512];
-                snprintf(anchor_tag, sizeof(anchor_tag),
-                        "<a href=\"#%s\" aria-hidden=\"true\" class=\"anchor\" id=\"%s\"></a>",
-                        header->id, header->id);
-                size_t anchor_len = strlen(anchor_tag);
-                APEX_HEADER_ID_ENSURE(anchor_len);
-                memcpy(write, anchor_tag, anchor_len);
-                write += anchor_len;
-                remaining -= anchor_len;
+                /* Inject anchor tag after the header tag. Size it from the
+                 * (already capped) id so both copies and the closing quote fit. */
+                size_t idn = strlen(header->id);
+                const char *anchor_head = "<a href=\"#";
+                const char *anchor_mid = "\" aria-hidden=\"true\" class=\"anchor\" id=\"";
+                const char *anchor_tail = "\"></a>";
+                size_t anchor_len = strlen(anchor_head) + idn + strlen(anchor_mid) + idn + strlen(anchor_tail);
+                char *anchor_tag = malloc(anchor_len + 1);
+                if (anchor_tag) {
+                    char *ap = anchor_tag;
+                    memcpy(ap, anchor_head, strlen(anchor_head));
+                    ap += strlen(anchor_head);
+                    memcpy(ap, header->id, idn);
+                    ap += idn;
+                    memcpy(ap, anchor_mid, strlen(anchor_mid));
+                    ap += strlen(anchor_mid);
+                    memcpy(ap, header->id, idn);
+                    ap += idn;
+                    memcpy(ap, anchor_tail, strlen(anchor_tail) + 1);
+                    APEX_HEADER_ID_ENSURE(anchor_len);
+                    memcpy(write, anchor_tag, anchor_len);
+                    write += anchor_len;
+                    remaining -= anchor_len;
+                    free(anchor_tag);
+                }
             } else if (!use_anchors && header && header->id) {
                 /* For header IDs: replace existing ID or inject new one */
                 if (has_id && id_attr) {
@@ -1476,14 +1492,21 @@ char *apex_inject_header_ids(const char *html, cmark_node *document, bool genera
                         old_id_end++;
                     }
 
-                    /* Inject new id="..." */
-                    char id_attr_str[512];
-                    snprintf(id_attr_str, sizeof(id_attr_str), "id=\"%s\"", header->id);
-                    size_t id_len = strlen(id_attr_str);
-                    APEX_HEADER_ID_ENSURE(id_len);
-                    memcpy(write, id_attr_str, id_len);
-                    write += id_len;
-                    remaining -= id_len;
+                    /* Inject new id="..." sized to the capped slug. */
+                    size_t slug_len = strlen(header->id);
+                    char *id_attr_str = malloc(slug_len + 6); /* id="..." + NUL */
+                    if (id_attr_str) {
+                        memcpy(id_attr_str, "id=\"", 4);
+                        memcpy(id_attr_str + 4, header->id, slug_len);
+                        id_attr_str[4 + slug_len] = '"';
+                        id_attr_str[5 + slug_len] = '\0';
+                        size_t id_len = slug_len + 5;
+                        APEX_HEADER_ID_ENSURE(id_len);
+                        memcpy(write, id_attr_str, id_len);
+                        write += id_len;
+                        remaining -= id_len;
+                        free(id_attr_str);
+                    }
 
                     /* Copy rest of tag from after old ID until '>' */
                     read = old_id_end;
@@ -1536,14 +1559,21 @@ char *apex_inject_header_ids(const char *html, cmark_node *document, bool genera
                         remaining--;
                     }
 
-                    /* Inject id="..." */
-                    char id_attr_str[512];
-                    snprintf(id_attr_str, sizeof(id_attr_str), "id=\"%s\"", header->id);
-                    size_t id_len = strlen(id_attr_str);
-                    APEX_HEADER_ID_ENSURE(id_len);
-                    memcpy(write, id_attr_str, id_len);
-                    write += id_len;
-                    remaining -= id_len;
+                    /* Inject id="..." sized to the capped slug. */
+                    size_t slug_len = strlen(header->id);
+                    char *id_attr_str = malloc(slug_len + 6);
+                    if (id_attr_str) {
+                        memcpy(id_attr_str, "id=\"", 4);
+                        memcpy(id_attr_str + 4, header->id, slug_len);
+                        id_attr_str[4 + slug_len] = '"';
+                        id_attr_str[5 + slug_len] = '\0';
+                        size_t id_len = slug_len + 5;
+                        APEX_HEADER_ID_ENSURE(id_len);
+                        memcpy(write, id_attr_str, id_len);
+                        write += id_len;
+                        remaining -= id_len;
+                        free(id_attr_str);
+                    }
 
                     /* Copy closing '>' */
                     if (*read == '>') {

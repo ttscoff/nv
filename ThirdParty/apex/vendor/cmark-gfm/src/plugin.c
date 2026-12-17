@@ -1,6 +1,7 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 
-#include "plugin.h"
+#include "apex_cmark/plugin.h"
 
 extern cmark_mem CMARK_DEFAULT_MEM_ALLOCATOR;
 

@@ -1,3 +1,4 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdarg.h>
 #include <string.h>
 #include <assert.h>
@@ -8,8 +9,8 @@
 #include <limits.h>
 
 #include "config.h"
-#include "cmark_ctype.h"
-#include "buffer.h"
+#include "apex_cmark/cmark_ctype.h"
+#include "apex_cmark/buffer.h"
 
 /* Used as default value for cmark_strbuf->ptr so that people can always
  * assume ptr is non-NULL and zero terminated even for new cmark_strbufs.

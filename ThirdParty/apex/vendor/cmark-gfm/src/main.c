@@ -1,16 +1,17 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
 #include "config.h"
-#include "cmark-gfm.h"
-#include "node.h"
-#include "cmark-gfm-extension_api.h"
-#include "syntax_extension.h"
-#include "parser.h"
-#include "registry.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
+#include "apex_cmark/syntax_extension.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/registry.h"
 
-#include "../extensions/cmark-gfm-core-extensions.h"
+#include "apex_cmark/cmark-gfm-core-extensions.h"
 
 #if defined(__OpenBSD__)
 #  include <sys/param.h>

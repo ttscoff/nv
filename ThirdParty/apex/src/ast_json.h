@@ -13,7 +13,7 @@
 #ifndef APEX_AST_JSON_H
 #define APEX_AST_JSON_H
 
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 #include "apex/apex.h"
 
 /**

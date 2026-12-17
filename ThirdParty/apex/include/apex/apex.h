@@ -14,15 +14,18 @@ extern "C" {
 
 #include <stddef.h>
 #include <stdbool.h>
+
+/* Apex links its own cmark-gfm. These types are not the cmark_node /
+ * cmark_parser of any other cmark-gfm in the same process. */
+struct apex_cmark_node;
+struct apex_cmark_parser;
+
 #include "ast_terminal.h"
-#ifndef CMARK_GFM_H
-typedef struct cmark_node cmark_node;
-#endif
 
 #define APEX_VERSION_MAJOR 1
 #define APEX_VERSION_MINOR 1
-#define APEX_VERSION_PATCH 47
-#define APEX_VERSION_STRING "1.1.47"
+#define APEX_VERSION_PATCH 62
+#define APEX_VERSION_STRING "1.1.62"
 
 /**
  * Processor compatibility modes
@@ -109,7 +112,7 @@ typedef struct apex_plugin_manager apex_plugin_manager;
  */
 bool apex_plugin_register(apex_plugin_manager *manager, const char *id, apex_plugin_phase_mask phase, char *(*callback)(const char *text, const char *id_plugin, apex_plugin_phase_mask phase, const struct apex_options *options));
 
-struct cmark_parser;  /* Opaque; for cmark_init callback. Include cmark-gfm when implementing. */
+struct apex_metadata_item;
 
 /**
  * Configuration options for the parser and renderer
@@ -182,6 +185,13 @@ typedef struct apex_options {
     bool paginate_symbols;       /* When paginating, render images as chafa ANSI symbols (less -R compatible) */
     bool terminal_inline_images; /* When true, render local images via imgcat/chafa/viu/catimg on a TTY */
     int terminal_image_width;    /* Max width/cells for terminal image tools (default 50; 0 = use 50) */
+    /* Terminal metadata header. When terminal_document_metadata_explicit is
+     * false, apex_markdown_to_html fills terminal_document_metadata from the
+     * metadata it extracted. When true, the pointer is the document-only list
+     * (NULL means the document had none) and extracted metadata is not printed.
+     * The renderer does not free the list. */
+    bool terminal_document_metadata_explicit;
+    const struct apex_metadata_item *terminal_document_metadata;
 
     /* Line break handling */
     bool hardbreaks;  /* Treat newlines as hard breaks (GFM style) */
@@ -190,6 +200,7 @@ typedef struct apex_options {
     /* Header ID generation */
     bool generate_header_ids;  /* Generate IDs for headers */
     bool header_anchors;  /* Generate <a> anchor tags instead of header IDs */
+    bool mmd_header_ids;  /* Trailing [id] on a heading is a MultiMarkdown header id */
     int id_format;  /* 0=GFM (with dashes), 1=MMD (no dashes) */
 
     /* TOC depth defaults (used by -t toc and by HTML TOC markers without an explicit range) */
@@ -318,20 +329,22 @@ typedef struct apex_options {
 
     /* Custom cmark extension registration callback */
     /* Called after Apex registers its built-in extensions, before parsing.
-     * Use this to attach custom cmark-gfm syntax extensions via
-     * cmark_parser_attach_syntax_extension(). When implementing, include
-     * cmark-gfm.h and cmark-gfm-extension_api.h.
+     * Use this to attach syntax extensions to Apex's private parser via
+     * apex_cmark_parser_attach_syntax_extension(). Include
+     * apex_cmark/cmark-gfm.h and apex_cmark/cmark-gfm-extension_api.h.
+     * Those headers rename the cmark_* API onto Apex's copy. They are not
+     * the cmark-gfm headers from another library.
      * If NULL, no custom extensions are registered.
      *
      * The user_data parameter receives options->cmark_user_data.
      */
-    void (*cmark_init)(struct cmark_parser *parser, const struct apex_options *options, int cmark_opts, void *user_data);
+    void (*cmark_init)(struct apex_cmark_parser *parser, const struct apex_options *options, int cmark_opts, void *user_data);
     /**
      * Custom cmark finalize callback, called before release the parser.
      *
      * The user_data parameter receives options->cmark_user_data.
      */
-    void (*cmark_done)(struct cmark_parser *parser, const struct apex_options *options, int cmark_opts, void *user_data);
+    void (*cmark_done)(struct apex_cmark_parser *parser, const struct apex_options *options, int cmark_opts, void *user_data);
     void *cmark_user_data; /* User data passed to cmark init/done callback */
 
     /* Emit data-sourcepos="line:col-line:col" on block elements. Off by default. */
@@ -339,12 +352,12 @@ typedef struct apex_options {
 } apex_options;
 
 /* AST serializers */
-char *apex_cmark_to_markdown(cmark_node *document,
+char *apex_cmark_to_markdown(struct apex_cmark_node *document,
                              const struct apex_options *options,
                              apex_markdown_dialect_t dialect);
-char *apex_cmark_to_man_roff(cmark_node *document, const struct apex_options *options);
-char *apex_cmark_to_man_html(cmark_node *document, const struct apex_options *options);
-char *apex_cmark_to_rtf(cmark_node *document, const struct apex_options *options);
+char *apex_cmark_to_man_roff(struct apex_cmark_node *document, const struct apex_options *options);
+char *apex_cmark_to_man_html(struct apex_cmark_node *document, const struct apex_options *options);
+char *apex_cmark_to_rtf(struct apex_cmark_node *document, const struct apex_options *options);
 
 /**
  * Get default options for a specific mode
@@ -388,7 +401,7 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
  * @return Heap array of count entries, or NULL if out_count is NULL / allocation fails.
  *         Free with apex_toc_entries_free().
  */
-apex_toc_entry *apex_generate_toc_entries(cmark_node *document, int id_format,
+apex_toc_entry *apex_generate_toc_entries(struct apex_cmark_node *document, int id_format,
                                           int min_level, int max_level,
                                           size_t *out_count);
 

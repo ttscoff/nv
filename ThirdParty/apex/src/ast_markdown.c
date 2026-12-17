@@ -6,7 +6,7 @@
 
 #include "apex/ast_markdown.h"
 #include "apex/apex.h"
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>

@@ -2811,6 +2811,13 @@ void apex_apply_metadata_to_options(apex_metadata_item *metadata, apex_options *
             } else if (is_false_value(value)) {
                 options->enable_file_includes = false;
             }
+        } else if (strcasecmp(key, "mmd-header-ids") == 0 || strcasecmp(key, "mmd_header_ids") == 0 ||
+                   strcasecmp(key, "mmd-header-id") == 0) {
+            if (is_true_value(value)) {
+                options->mmd_header_ids = true;
+            } else if (is_false_value(value)) {
+                options->mmd_header_ids = false;
+            }
         } else if (strcasecmp(key, "relaxed-tables") == 0 || strcasecmp(key, "relaxed_tables") == 0) {
             if (is_true_value(value)) {
                 options->relaxed_tables = true;

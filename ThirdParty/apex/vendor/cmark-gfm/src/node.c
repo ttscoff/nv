@@ -1,9 +1,10 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <string.h>
 
 #include "config.h"
-#include "node.h"
-#include "syntax_extension.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/syntax_extension.h"
 
 /**
  * Expensive safety checks are off by default, but can be enabled

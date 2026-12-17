@@ -12,8 +12,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
-#include "cmark-gfm.h"
-#include "cmark-gfm-extension_api.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
 #include "../../include/apex/apex.h"
 
 #ifdef __cplusplus
@@ -37,8 +37,18 @@ typedef struct apex_citation {
     bool author_in_text;          /* @key syntax (no brackets) */
     apex_citation_syntax_t syntax_type;  /* PANDOC, MMD, MMARK */
     int position;                 /* Position in document */
+    int cite_number;              /* First-appearance number when a numeric CSL is loaded */
+    struct apex_citation *cluster_next; /* Next cite in the same [@a; @b] group */
     struct apex_citation *next;   /* Linked list */
 } apex_citation;
+
+/* One person in a bibliography name list */
+typedef struct apex_bib_name {
+    char *family;
+    char *given;
+    bool others;                  /* BibTeX "and others" */
+    struct apex_bib_name *next;
+} apex_bib_name;
 
 /* Bibliography entry structure (simplified CSL JSON) */
 typedef struct apex_bibliography_entry {
@@ -47,6 +57,8 @@ typedef struct apex_bibliography_entry {
     char *title;                  /* Title */
     char *author;                 /* Author (formatted string) */
     char *year;                   /* Year */
+    char year_suffix;             /* Disambiguation letter, or 0 */
+    struct apex_bib_name *names;  /* Parsed authors, when available */
     char *container_title;        /* Journal/container title */
     char *publisher;              /* Publisher */
     char *volume;                /* Volume */

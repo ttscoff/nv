@@ -10,9 +10,9 @@
 #include <pthread.h>
 
 /* cmark-gfm headers */
-#include "cmark-gfm.h"
-#include "cmark-gfm-extension_api.h"
-#include "cmark-gfm-core-extensions.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
+#include "apex_cmark/cmark-gfm-core-extensions.h"
 
 /* Apex extensions */
 #include "extensions/metadata.h"
@@ -954,7 +954,13 @@ static char *apex_preprocess_autolinks(const char *text, const apex_options *opt
                 if ((url_len > 6 && strncmp(start, "http://", 7) == 0) ||
                     (url_len > 7 && strncmp(start, "https://", 8) == 0) ||
                     (url_len > 7 && strncmp(start, "mailto:", 7) == 0)) {
-                    size_t needed = 2 + url_len + 3 + url_len + 2; /* [url](url) */
+                    /* Escape | in the label so a later table parse does not
+                     * split the address. The href keeps the raw pipe. */
+                    size_t label_len = url_len;
+                    for (size_t i = 0; i < url_len; i++) {
+                        if (start[i] == '|') label_len++;
+                    }
+                    size_t needed = 2 + label_len + 3 + url_len + 2; /* [url](url) */
                     if ((size_t)(w - out) + needed + 1 > cap) {
                         size_t used = (size_t)(w - out);
                         cap = (used + needed + 1) * 2;
@@ -964,7 +970,10 @@ static char *apex_preprocess_autolinks(const char *text, const apex_options *opt
                         w = out + used;
                     }
                     *w++ = '[';
-                    memcpy(w, start, url_len); w += url_len;
+                    for (size_t i = 0; i < url_len; i++) {
+                        if (start[i] == '|') *w++ = '\\';
+                        *w++ = start[i];
+                    }
                     *w++ = ']'; *w++ = '(';
                     memcpy(w, start, url_len); w += url_len;
                     *w++ = ')';
@@ -1120,7 +1129,13 @@ skip_email_candidate:
             if (url_len > 0 &&
                 !(r > text && (r[-1] == '(' || r[-1] == '[')) &&
                 !(r == text && *r == '#' && (r[1] == ' ' || r[1] == '\t' || r[1] == '\n'))) {
-                size_t needed = 2 + link_text_len + 3 + href_len + 2; /* [text](href) */
+                /* Escape | in the label so a later table parse does not
+                 * split the address. The href keeps the raw pipe. */
+                size_t label_len = link_text_len;
+                for (size_t i = 0; i < link_text_len; i++) {
+                    if (link_text[i] == '|') label_len++;
+                }
+                size_t needed = 2 + label_len + 3 + href_len + 2; /* [text](href) */
                 if ((size_t)(w - out) + needed + 1 > cap) {
                     size_t used = (size_t)(w - out);
                     cap = (used + needed + 1) * 2;
@@ -1130,7 +1145,10 @@ skip_email_candidate:
                     w = out + used;
                 }
                 *w++ = '[';
-                memcpy(w, link_text, link_text_len); w += link_text_len;
+                for (size_t i = 0; i < link_text_len; i++) {
+                    if (link_text[i] == '|') *w++ = '\\';
+                    *w++ = link_text[i];
+                }
                 *w++ = ']'; *w++ = '(';
                 memcpy(w, href_text, href_len); w += href_len;
                 *w++ = ')';
@@ -1460,18 +1478,10 @@ static char *apex_preprocess_table_captions(const char *text) {
                 is_bracket_caption_line = true;
             } else if ((size_t)(line_end - p) >= 6 &&
                        (strncmp(p, "Table:", 6) == 0 || strncmp(p, "table:", 6) == 0)) {
-                /* Table: at start of line (after whitespace) - always treat as caption */
+                /* Table: at the start of the line (after whitespace) is a caption.
+                 * Do not search later in the line: a cell may contain the text "table:". */
                 is_pandoc_caption_line = true;
             } else if (prev_line_was_table_row || prev_line_was_blank || in_table_section) {
-                /* Also check for Table: later in the line (when it appears immediately after a table row) */
-                const char *table_check = p;
-                while (table_check < line_end - 5) {
-                    if (strncmp(table_check, "Table:", 6) == 0 || strncmp(table_check, "table:", 6) == 0) {
-                        is_pandoc_caption_line = true;
-                        break;
-                    }
-                    table_check++;
-                }
                 /* Check for : Caption format (Pandoc-style, only in table context)
                  * Require prev_line_was_table_row or in_table_section - NOT prev_line_was_blank alone.
                  * prev_line_was_blank alone would wrongly convert "Term\n\n: definition 1" (def list) to caption. */
@@ -1540,14 +1550,8 @@ static char *apex_preprocess_table_captions(const char *text) {
              * because Table: format is unambiguous and should work even after blank lines.
              * However, when it appears immediately after a table row (prev_line_was_table_row=true),
              * we need to ensure the table ends before the caption, so we always insert a blank line. */
-            /* Find where 'Table:' or 'table:' appears in the line (might not be at the start) */
-            const char *table_marker = strstr(line_start, "Table:");
-            if (!table_marker || table_marker >= line_end) {
-                table_marker = strstr(line_start, "table:");
-                if (!table_marker || table_marker >= line_end) {
-                    table_marker = p; /* Fallback to p if not found */
-                }
-            }
+            /* The marker is at the start of the line, after optional whitespace. */
+            const char *table_marker = p;
             const char *caption_start = table_marker + 6; /* after 'Table:' or 'table:' */
             while (caption_start < line_end &&
                    (*caption_start == ' ' || *caption_start == '\t')) {
@@ -1589,8 +1593,7 @@ static char *apex_preprocess_table_captions(const char *text) {
                 /* If we buffered a blank line, skip it (don't write it) since caption follows */
                 buffered_blank_line = false; /* Discard the buffered blank line */
 
-                /* If Table: appears in the middle of the line (after table row content),
-                 * write the table row part first, then the caption */
+                /* Keep indentation before a line-start Table: caption. */
                 if (table_marker > line_start) {
                     /* Write the table row part (everything before Table:) */
                     size_t table_part_len = (size_t)(table_marker - line_start);
@@ -1938,6 +1941,15 @@ static char *apex_restore_liquid_tags(const char *html,
     *write = '\0';
     (void)ph_prefix_len; /* silence unused warning */
     return output;
+}
+
+/* Put {% %} tags back into an output string that left the HTML path early. */
+static char *apex_restore_liquid_in_output(char *text, char **tags, size_t tag_count) {
+    if (!text || !tags || tag_count == 0) return text;
+    char *restored = apex_restore_liquid_tags(text, tags, tag_count);
+    if (!restored) return text;
+    free(text);
+    return restored;
 }
 
 /**
@@ -3018,6 +3030,7 @@ apex_options apex_options_default(void) {
     /* Header IDs */
     opts.generate_header_ids = true;
     opts.header_anchors = false;  /* Use header IDs by default, not anchor tags */
+    opts.mmd_header_ids = true;  /* Unified default: trailing [id] is a header id */
     opts.id_format = 0;  /* GFM format (with dashes) */
     opts.toc_min = 1;
     opts.toc_max = 3;
@@ -3128,6 +3141,8 @@ apex_options apex_options_default(void) {
     opts.terminal_inline_images = true;
     opts.terminal_image_width = 50;
     opts.source_positions = false;
+    opts.terminal_document_metadata_explicit = false;
+    opts.terminal_document_metadata = NULL;
 
     return opts;
 }
@@ -3163,6 +3178,7 @@ apex_options apex_options_for_mode(apex_mode_t mode) {
             opts.unsafe = false;  /* CommonMark mode: replace HTML comments with "raw HTML omitted" */
             opts.hardbreaks = false;
             opts.id_format = 0;  /* GFM format (default) */
+            opts.mmd_header_ids = false;
             opts.relaxed_tables = false;  /* CommonMark has no tables */
             opts.per_cell_alignment = false;  /* CommonMark: no per-cell alignment */
             opts.allow_mixed_list_markers = false;  /* CommonMark: current behavior (separate lists) */
@@ -3201,6 +3217,7 @@ apex_options apex_options_for_mode(apex_mode_t mode) {
             opts.unsafe = false;  /* GFM mode: replace HTML comments with "raw HTML omitted" */
             opts.hardbreaks = true;  /* GFM treats newlines as hard breaks */
             opts.id_format = 0;  /* GFM format */
+            opts.mmd_header_ids = false;
             opts.relaxed_tables = false;  /* GFM uses standard table syntax */
             opts.per_cell_alignment = false;  /* GFM: no per-cell alignment */
             opts.allow_mixed_list_markers = false;  /* GFM: current behavior (separate lists) */
@@ -3240,6 +3257,7 @@ apex_options apex_options_for_mode(apex_mode_t mode) {
             opts.enable_metadata_transforms = false;
             opts.hardbreaks = false;
             opts.id_format = 1;  /* MMD format */
+            opts.mmd_header_ids = true;
             opts.allow_mixed_list_markers = true;  /* MultiMarkdown: inherit type from first item */
             opts.allow_alpha_lists = false;  /* MultiMarkdown: no alpha lists */
             opts.enable_citations = true;  /* MultiMarkdown: citations enabled (if bibliography provided) */
@@ -3280,6 +3298,7 @@ apex_options apex_options_for_mode(apex_mode_t mode) {
             opts.enable_metadata_transforms = false;
             opts.hardbreaks = false;
             opts.id_format = 2;  /* Kramdown format */
+            opts.mmd_header_ids = false;
             opts.relaxed_tables = true;  /* Kramdown supports relaxed tables */
             opts.per_cell_alignment = false;  /* Kramdown: no per-cell alignment */
             opts.allow_mixed_list_markers = false;  /* Kramdown: current behavior (separate lists) */
@@ -3299,6 +3318,7 @@ apex_options apex_options_for_mode(apex_mode_t mode) {
             opts.enable_wiki_links = false;  /* Disabled by default - use --wikilinks to enable */
             opts.enable_math = true;
             opts.id_format = 0;  /* GFM format (default, can be overridden with --id-format) */
+            opts.mmd_header_ids = true;
             opts.relaxed_tables = true;  /* Unified mode supports relaxed tables */
             opts.per_cell_alignment = true;  /* Unified mode: per-cell alignment enabled by default */
             opts.allow_mixed_list_markers = true;  /* Unified: inherit type from first item */
@@ -3338,6 +3358,7 @@ apex_options apex_options_for_mode(apex_mode_t mode) {
             opts.enable_wiki_links = false;
             opts.enable_marked_extensions = false;
             opts.enable_py_callouts = false;
+            opts.mmd_header_ids = false;
             opts.enable_indices = false;
             opts.enable_mmark_index_syntax = false;
             opts.enable_textindex_syntax = false;
@@ -6092,6 +6113,9 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
         return NULL;
     }
 
+    /* Footnote markers shielded inside definition lists are real refs now. */
+    apex_splice_definition_footnotes(document);
+
     if (options->enable_task_lists) {
         apex_fix_blockquote_tasklists(document, cmark_find_syntax_extension("tasklist"), 0);
     }
@@ -6105,7 +6129,7 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
         apex_free_metadata(metadata);
         /* Note: Preprocessing buffers are conditionally allocated and may not be in scope here.
          * This is acceptable as JSON output is typically used for debugging/inspection. */
-        return json;
+        return apex_restore_liquid_in_output(json, liquid_tags, liquid_tag_count);
     }
 
     /* Run AST-level filters (Pandoc-style JSON filters) before any */
@@ -6190,7 +6214,7 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
         while ((event = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
             cmark_node *node = cmark_iter_get_node(iter);
             if (event == CMARK_EVENT_ENTER && cmark_node_get_type(node) == CMARK_NODE_HEADING) {
-                apex_process_manual_header_id(node);
+                apex_process_manual_header_id(node, options->mmd_header_ids);
             }
         }
         cmark_iter_free(iter);
@@ -6220,7 +6244,7 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
         char *json = apex_cmark_to_pandoc_json(document, options);
         /* Note: Cleanup happens at end of function - document and other resources
          * will be freed there. We return the JSON string here. */
-        return json;
+        return apex_restore_liquid_in_output(json, liquid_tags, liquid_tag_count);
     }
 
     if (options->output_format == APEX_OUTPUT_TOC) {
@@ -6228,11 +6252,11 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
             *options->toc_entries_out = apex_generate_toc_entries(
                 document, options->id_format, options->toc_min, options->toc_max,
                 options->toc_entries_count_out);
-            return strdup("");
+            return apex_restore_liquid_in_output(strdup(""), liquid_tags, liquid_tag_count);
         }
         char *toc_md = apex_generate_toc_markdown(document, options->id_format,
                                                   options->toc_min, options->toc_max);
-        return toc_md ? toc_md : strdup("");
+        return apex_restore_liquid_in_output(toc_md ? toc_md : strdup(""), liquid_tags, liquid_tag_count);
     }
 
     /* If output format is Markdown, serialize AST to Markdown and return */
@@ -6256,31 +6280,51 @@ char *apex_markdown_to_html(const char *markdown, size_t len, const apex_options
         char *markdown = apex_cmark_to_markdown(document, options, dialect);
         /* Note: Cleanup happens at end of function - document and other resources
          * will be freed there. We return the markdown string here. */
-        return markdown;
+        return apex_restore_liquid_in_output(markdown, liquid_tags, liquid_tag_count);
     }
 
     /* If output format is terminal/terminal256, serialize AST to ANSI terminal and return */
     if (options->output_format == APEX_OUTPUT_TERMINAL ||
         options->output_format == APEX_OUTPUT_TERMINAL256) {
+        if (!options->terminal_document_metadata_explicit) {
+            options->terminal_document_metadata = metadata;
+        }
         bool use_256 = (options->output_format == APEX_OUTPUT_TERMINAL256);
         char *tty = apex_cmark_to_terminal(document, options, use_256);
-        return tty;
+        size_t recorded = apex_terminal_output_length();
+        size_t before = tty ? strlen(tty) : 0;
+        char *out = apex_restore_liquid_in_output(tty, liquid_tags, liquid_tag_count);
+        if (out && out != tty) {
+            size_t after = strlen(out);
+            if (after >= before && recorded >= before) {
+                apex_terminal_set_output_length(recorded + (after - before));
+            } else if (recorded >= (before - after)) {
+                apex_terminal_set_output_length(recorded - (before - after));
+            } else {
+                apex_terminal_set_output_length(after);
+            }
+        }
+        return out;
     }
 
     /* If output format is man (roff) or man-html, serialize AST and return */
     if (options->output_format == APEX_OUTPUT_MAN) {
         char *roff = apex_cmark_to_man_roff(document, options);
-        return roff ? roff : strdup(".TH stub 1 \"\" \"\"\n");
+        return apex_restore_liquid_in_output(roff ? roff : strdup(".TH stub 1 \"\" \"\"\n"),
+                                             liquid_tags, liquid_tag_count);
     }
     if (options->output_format == APEX_OUTPUT_MAN_HTML) {
         char *man_html = apex_cmark_to_man_html(document, options);
-        return man_html ? man_html : strdup("<!DOCTYPE html><html><body><p>stub</p></body></html>");
+        return apex_restore_liquid_in_output(
+            man_html ? man_html : strdup("<!DOCTYPE html><html><body><p>stub</p></body></html>"),
+            liquid_tags, liquid_tag_count);
     }
 
     /* If output format is RTF, serialize AST and return */
     if (options->output_format == APEX_OUTPUT_RTF) {
         char *rtf = apex_cmark_to_rtf(document, options);
-        return rtf ? rtf : strdup("{\\rtf1\\ansi\\deff0\\pard\\par}\n");
+        return apex_restore_liquid_in_output(rtf ? rtf : strdup("{\\rtf1\\ansi\\deff0\\pard\\par}\n"),
+                                             liquid_tags, liquid_tag_count);
     }
 
     /* Render to HTML

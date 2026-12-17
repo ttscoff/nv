@@ -7,13 +7,13 @@
 #include <string.h>
 
 /* cmark-gfm headers */
-#include "cmark-gfm.h"
-#include "cmark-gfm-extension_api.h"
-#include "registry.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
+#include "apex_cmark/registry.h"
 #include <string.h>
 
-#include "render.h"
-#include "parser.h"
+#include "apex_cmark/render.h"
+#include "apex_cmark/parser.h"
 
 #define DELIMITER ';'
 #define DELIMITER_STR ";"

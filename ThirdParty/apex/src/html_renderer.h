@@ -6,7 +6,7 @@
 #ifndef APEX_HTML_RENDERER_H
 #define APEX_HTML_RENDERER_H
 
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 #include <stdbool.h>
 
 #ifdef __cplusplus

@@ -1,17 +1,7 @@
 // swift-tools-version:5.7
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
-import Foundation
 import PackageDescription
-
-/// Clang discovers `include/apex/module.modulemap` next to headers and builds a precompiled
-/// `ApexHeaders` module, but SPM only loads `include/module.modulemap` (ApexC). Without passing
-/// this path explicitly, `ApexObjC`/`Apex` fail with: module 'ApexHeaders' is not defined in any
-/// loaded module map file.
-private let apexHeadersModuleMap = URL(fileURLWithPath: #filePath)
-    .deletingLastPathComponent()
-    .appendingPathComponent("include/apex/module.modulemap")
-    .path
 
 let package = Package(
     name: "Apex",
@@ -52,7 +42,7 @@ let package = Package(
                 "plaintext.c",  // Plaintext renderer (not needed)
                 "latex.c",  // LaTeX renderer (not needed)
             ],
-            publicHeadersPath: ".",
+            publicHeadersPath: "spm_public",
             cSettings: [
                 .headerSearchPath("."),
                 .headerSearchPath("../extensions"),
@@ -68,8 +58,9 @@ let package = Package(
             name: "CcmarkGFMExtensions",
             dependencies: ["CcmarkGFM", "CcmarkGFMSupport"],
             path: "vendor/cmark-gfm/extensions",
-            publicHeadersPath: ".",
+            publicHeadersPath: "spm_public",
             cSettings: [
+                .headerSearchPath("."),
                 .headerSearchPath("../src"),
                 .define("CMARK_GFM_EXTENSIONS_STATIC_DEFINE"),
             ]
@@ -90,8 +81,6 @@ let package = Package(
                 .define("YAML_VERSION_MINOR", to: "2"),
                 .define("YAML_VERSION_PATCH", to: "5"),
                 .define("YAML_VERSION_STRING", to: "\"0.2.5\""),
-                // Upstream libyaml uses int for node indices/lengths on 64-bit; silence noise.
-                .unsafeFlags(["-Wno-shorten-64-to-32"]),
             ]
         ),
         // Apex C library
@@ -174,7 +163,6 @@ let package = Package(
             publicHeadersPath: ".",
             cSettings: [
                 .headerSearchPath("../include"),
-                .unsafeFlags(["-fmodule-map-file=\(apexHeadersModuleMap)"]),
             ]
         ),
         // Swift wrapper
@@ -187,7 +175,6 @@ let package = Package(
             publicHeadersPath: ".",
             swiftSettings: [
                 .define("APEX_HAVE_LIBYAML"),  // Always enabled when bundled
-                .unsafeFlags(["-Xcc", "-fmodule-map-file=\(apexHeadersModuleMap)"]),
             ]
         ),
     ]

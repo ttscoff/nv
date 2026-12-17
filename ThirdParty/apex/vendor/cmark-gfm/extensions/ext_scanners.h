@@ -1,5 +1,6 @@
-#include "chunk.h"
-#include "cmark-gfm.h"
+#include "apex_cmark/apex_cmark_prefix.h"
+#include "apex_cmark/chunk.h"
+#include "apex_cmark/cmark-gfm.h"
 
 #ifdef __cplusplus
 extern "C" {

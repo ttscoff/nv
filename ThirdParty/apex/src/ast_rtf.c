@@ -8,7 +8,7 @@
 #include "apex/apex.h"
 #include "table.h"
 #include "strikethrough.h"
-#include "cmark-gfm-core-extensions.h"
+#include "apex_cmark/cmark-gfm-core-extensions.h"
 
 #include <ctype.h>
 #include <stdarg.h>

@@ -8,7 +8,7 @@
 #ifndef APEX_TABLE_HTML_POSTPROCESS_H
 #define APEX_TABLE_HTML_POSTPROCESS_H
 
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 
 /**
  * Inject table attributes (rowspan, colspan) into HTML

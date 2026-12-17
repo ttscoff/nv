@@ -11,7 +11,7 @@
 #ifndef APEX_TOC_H
 #define APEX_TOC_H
 
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 
 #ifdef __cplusplus
 extern "C" {

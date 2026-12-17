@@ -44,6 +44,148 @@ static int line_is_indented_code_block(const char *read) {
     return *content && !looks_like_list_marker(content);
 }
 
+/* End of the URL inside a markdown link or image destination. The title
+ * after the URL is left for normal scanning. */
+static const char *emoji_destination_url_end(const char *after_open_paren) {
+    const char *p = after_open_paren;
+    int depth = 0;
+
+    if (!p) return NULL;
+    while (*p == ' ' || *p == '\t') p++;
+    if (*p == '<') {
+        const char *end = p + 1;
+        while (*end && *end != '>' && *end != '\n' && *end != '\r') end++;
+        if (*end == '>') return end + 1;
+        return NULL;
+    }
+    if (!*p || *p == '\n' || *p == '\r') return NULL;
+    while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') {
+        if (*p == '(') depth++;
+        else if (*p == ')') {
+            if (depth == 0) return p;
+            depth--;
+        }
+        p++;
+    }
+    return p;
+}
+
+/* Past the closing '>' of an HTML tag or autolink. A stray '<' in prose
+ * returns NULL so the rest of the line is still scanned. */
+static const char *emoji_html_tag_end(const char *text) {
+    if (text[0] != '<') return NULL;
+    const char *p = text + 1;
+    if (*p == '/') p++;
+    if (!isalpha((unsigned char)*p)) return NULL;
+
+    char quote = 0;
+    for (; *p; p++) {
+        if (quote) {
+            if (*p == quote) quote = 0;
+        } else if (*p == '"' || *p == '\'') {
+            quote = *p;
+        } else if (*p == '>') {
+            return p + 1;
+        } else if (*p == '\n' && (p[1] == '\n' || (p[1] == '\r' && p[2] == '\n'))) {
+            return NULL;
+        }
+    }
+    return NULL;
+}
+
+/* End of a reference-definition destination, including the [label]: prefix.
+ * The title after the URL is not included. Footnote definitions return NULL. */
+static const char *emoji_reference_url_end(const char *read) {
+    const char *p = read;
+    int spaces = 0;
+    while (spaces < 3 && *p == ' ') {
+        spaces++;
+        p++;
+    }
+    if (*p != '[' || p[1] == '^' || p[1] == ']') return NULL;
+    const char *q = p + 1;
+    while (*q && *q != ']' && *q != '\n' && *q != '\r') q++;
+    if (*q != ']' || q[1] != ':') return NULL;
+    q += 2;
+    while (*q == ' ' || *q == '\t') q++;
+    if (*q == '<') {
+        const char *end = q + 1;
+        while (*end && *end != '>' && *end != '\n' && *end != '\r') end++;
+        if (*end == '>') return end + 1;
+        return NULL;
+    }
+    if (!*q || *q == '\n' || *q == '\r') return NULL;
+    int depth = 0;
+    const char *end = q;
+    while (*end && *end != ' ' && *end != '\t' && *end != '\n' && *end != '\r') {
+        if (*end == '(') depth++;
+        else if (*end == ')') {
+            if (depth == 0) break;
+            depth--;
+        }
+        end++;
+    }
+    if (end == q) return NULL;
+    return end;
+}
+
+/* End of a bare URL at read, or NULL. Stops at whitespace or '<'. */
+static const char *emoji_bare_url_end(const char *read) {
+    static const char *const schemes[] = {
+        "https://", "http://", "ftp://", "file://", "mailto:", NULL
+    };
+    for (int i = 0; schemes[i]; i++) {
+        size_t n = strlen(schemes[i]);
+        if (strncmp(read, schemes[i], n) == 0) {
+            const char *p = read + n;
+            while (*p && !isspace((unsigned char)*p) && *p != '<') p++;
+            return p;
+        }
+    }
+    return NULL;
+}
+
+/* End of a source span whose contents are a URL and must not be rewritten. */
+static const char *emoji_source_protected_end(const char *text, const char *read) {
+    if (read == text || read[-1] == '\n') {
+        const char *url_end = emoji_reference_url_end(read);
+        if (url_end) return url_end;
+    }
+    if (read == text || !isalnum((unsigned char)read[-1])) {
+        const char *url_end = emoji_bare_url_end(read);
+        if (url_end && url_end > read) return url_end;
+    }
+    if (read[0] == ']' && read[1] == '(') {
+        const char *dest = emoji_destination_url_end(read + 2);
+        if (dest && dest > read) return dest;
+    }
+    if (read[0] == '<') {
+        const char *tag = emoji_html_tag_end(read);
+        if (tag) return tag;
+    }
+    return NULL;
+}
+
+static int emoji_copy_span(char **output, char **write, size_t *remaining, size_t *capacity,
+                           const char **read, const char *end) {
+    size_t n = (size_t)(end - *read);
+    if (n > *remaining) {
+        size_t written = (size_t)(*write - *output);
+        size_t grown = (*capacity * 2) + n + 1;
+        char *buf = realloc(*output, grown);
+        if (!buf) return 0;
+        *output = buf;
+        *write = buf + written;
+        *capacity = grown;
+        *remaining = grown - written;
+    }
+    memcpy(*write, *read, n);
+    *write += n;
+    *remaining -= n;
+    *read = end;
+    return 1;
+}
+
 /**
  * True if :name: is a bounded shortcode (not inside a word or digit run).
  * Left of the opening colon and right of the closing colon must not be alphanumeric.
@@ -325,6 +467,15 @@ char *apex_replace_emoji(const char *html) {
             continue;
         }
 
+        /* A URL in rendered text, including an autolink's visible address,
+         * keeps :shortcodes: as typed. */
+        if ((read == html || !isalnum((unsigned char)read[-1]))) {
+            const char *url_end = emoji_bare_url_end(read);
+            if (url_end && url_end > read &&
+                emoji_copy_span(&output, &write, &remaining, &capacity, &read, url_end))
+                continue;
+        }
+
         /* Skip emoji inside HTML comments (citation placeholders are
          * <!--CITE:key-->; a key like "Wayne:" contains ":Wayne:" and would
          * otherwise fuzzy-match to :wave: → <!--CITE👋-->). */
@@ -593,6 +744,14 @@ char *apex_replace_emoji_text(const char *text) {
             continue;
         }
 
+        /* Leave :shortcodes: inside destinations, tags, and URLs as typed. */
+        {
+            const char *protected_end = emoji_source_protected_end(text, read);
+            if (protected_end &&
+                emoji_copy_span(&output, &write, &remaining, &capacity, &read, protected_end))
+                continue;
+        }
+
         if (*read == ':') {
             /* Look for closing : */
             const char *end = strchr(read + 1, ':');
@@ -855,6 +1014,14 @@ char *apex_autocorrect_emoji_names(const char *text) {
                 read++;
             }
             continue;
+        }
+
+        /* Leave :shortcodes: inside destinations, tags, and URLs as typed. */
+        {
+            const char *protected_end = emoji_source_protected_end(text, read);
+            if (protected_end &&
+                emoji_copy_span(&output, &write, &remaining, &capacity, &read, protected_end))
+                continue;
         }
 
         if (*read == ':') {

@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../include/apex/plugins.h"
+#include "apex_shell.h"
 #include "extensions/metadata.h"
 #include "plugins_remote.h"
 
@@ -305,7 +306,7 @@ static int plugin_run_post_install(const char *plugin_dir,
     if (post_install && *post_install) {
         char hook_cmd[2048];
         snprintf(hook_cmd, sizeof(hook_cmd), "cd \"%s\" && %s", plugin_dir, post_install);
-        int hook_rc = system(hook_cmd);
+        int hook_rc = apex_run_shell(hook_cmd);
         if (hook_rc != 0) {
             char msg[256];
             snprintf(msg, sizeof(msg),
@@ -379,7 +380,7 @@ int apex_plugin_install(const char *id_or_repo,
 
     char mkdir_cmd[1200];
     snprintf(mkdir_cmd, sizeof(mkdir_cmd), "mkdir -p \"%s\"", root);
-    if (system(mkdir_cmd) != 0) {
+    if (apex_run_shell(mkdir_cmd) != 0) {
         plugin_set_error(error_buf, error_buf_len, "failed to create plugin directory");
         free(normalized_repo);
         free(final_plugin_id);
@@ -408,7 +409,7 @@ int apex_plugin_install(const char *id_or_repo,
 
     char test_cmd[1300];
     snprintf(test_cmd, sizeof(test_cmd), "[ -d \"%s\" ]", temp_target);
-    if (system(test_cmd) == 0 && final_plugin_id) {
+    if (apex_run_shell(test_cmd) == 0 && final_plugin_id) {
         plugin_set_error(error_buf, error_buf_len,
                          "plugin already installed; uninstall before reinstalling");
         free(normalized_repo);
@@ -419,7 +420,7 @@ int apex_plugin_install(const char *id_or_repo,
 
     char clone_cmd[2048];
     snprintf(clone_cmd, sizeof(clone_cmd), "git clone \"%s\" \"%s\"", repo, temp_target);
-    if (system(clone_cmd) != 0) {
+    if (apex_run_shell(clone_cmd) != 0) {
         plugin_set_error(error_buf, error_buf_len, "git clone failed");
         free(normalized_repo);
         free(final_plugin_id);
@@ -432,7 +433,7 @@ int apex_plugin_install(const char *id_or_repo,
         if (!final_plugin_id) {
             char rm_cmd[1300];
             snprintf(rm_cmd, sizeof(rm_cmd), "rm -rf \"%s\"", temp_target);
-            system(rm_cmd);
+            apex_run_shell(rm_cmd);
             plugin_set_error(error_buf, error_buf_len,
                              "could not determine plugin id from repository");
             free(normalized_repo);
@@ -445,10 +446,10 @@ int apex_plugin_install(const char *id_or_repo,
 
         char final_test_cmd[1300];
         snprintf(final_test_cmd, sizeof(final_test_cmd), "[ -d \"%s\" ]", final_target);
-        if (system(final_test_cmd) == 0) {
+        if (apex_run_shell(final_test_cmd) == 0) {
             char rm_cmd[1300];
             snprintf(rm_cmd, sizeof(rm_cmd), "rm -rf \"%s\"", temp_target);
-            system(rm_cmd);
+            apex_run_shell(rm_cmd);
             plugin_set_error(error_buf, error_buf_len,
                              "plugin already installed; uninstall before reinstalling");
             free(final_plugin_id);
@@ -459,10 +460,10 @@ int apex_plugin_install(const char *id_or_repo,
 
         char mv_cmd[2500];
         snprintf(mv_cmd, sizeof(mv_cmd), "mv \"%s\" \"%s\"", temp_target, final_target);
-        if (system(mv_cmd) != 0) {
+        if (apex_run_shell(mv_cmd) != 0) {
             char rm_cmd[1300];
             snprintf(rm_cmd, sizeof(rm_cmd), "rm -rf \"%s\"", temp_target);
-            system(rm_cmd);
+            apex_run_shell(rm_cmd);
             plugin_set_error(error_buf, error_buf_len, "failed to move plugin into place");
             free(final_plugin_id);
             free(normalized_repo);
@@ -508,7 +509,7 @@ int apex_plugin_uninstall(const char *id,
 
     char rm_cmd[1400];
     snprintf(rm_cmd, sizeof(rm_cmd), "rm -rf \"%s\"", target);
-    if (system(rm_cmd) != 0) {
+    if (apex_run_shell(rm_cmd) != 0) {
         plugin_set_error(error_buf, error_buf_len, "failed to remove plugin directory");
         return -1;
     }

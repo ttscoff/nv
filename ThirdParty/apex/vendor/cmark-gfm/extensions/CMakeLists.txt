@@ -75,7 +75,7 @@ install(TARGETS ${CMARK_INSTALL}
 
 if (CMARK_SHARED OR CMARK_STATIC)
   install(FILES
-  cmark-gfm-core-extensions.h
+  apex_cmark/cmark-gfm-core-extensions.h
   DESTINATION include
   )
 

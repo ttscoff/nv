@@ -8,7 +8,7 @@
 
 
 /* cmark-gfm headers */
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 #include <string.h>
 
 static char * my_plugin_callback(const char *text, __attribute__((unused)) const char *id_plugin, apex_plugin_phase_mask phase_mask, __attribute__((unused)) const apex_options *options) {

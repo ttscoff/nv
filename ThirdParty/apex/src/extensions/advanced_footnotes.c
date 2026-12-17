@@ -7,9 +7,9 @@
  */
 
 #include "advanced_footnotes.h"
-#include "parser.h"
-#include "node.h"
-#include "inlines.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/inlines.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdbool.h>

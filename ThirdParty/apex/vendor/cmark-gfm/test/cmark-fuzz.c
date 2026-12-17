@@ -1,8 +1,9 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include "cmark-gfm.h"
-#include "cmark-gfm-core-extensions.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-core-extensions.h"
 
 const char *extension_names[] = {
   "autolink",

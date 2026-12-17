@@ -1,5 +1,6 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include "tagfilter.h"
-#include <parser.h>
+#include "apex_cmark/parser.h"
 #include <ctype.h>
 
 static const char *blacklist[] = {

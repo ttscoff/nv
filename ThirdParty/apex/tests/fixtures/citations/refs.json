@@ -1,0 +1,20 @@
+[
+  {
+    "id": "doe99",
+    "type": "article-journal",
+    "title": "Article Title",
+    "author": [{"family": "Doe", "given": "John"}],
+    "issued": {"date-parts": [[1999]]},
+    "container-title": "Journal Name",
+    "volume": "1",
+    "page": "1-10"
+  },
+  {
+    "id": "smith2000",
+    "type": "book",
+    "title": "Book Title",
+    "author": [{"family": "Smith", "given": "Jane"}],
+    "issued": {"date-parts": [[2000]]},
+    "publisher": "Publisher"
+  }
+]

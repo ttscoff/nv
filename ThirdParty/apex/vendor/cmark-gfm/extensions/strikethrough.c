@@ -1,6 +1,7 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include "strikethrough.h"
-#include <parser.h>
-#include <render.h>
+#include "apex_cmark/parser.h"
+#include "apex_cmark/render.h"
 
 cmark_node_type CMARK_NODE_STRIKETHROUGH;
 

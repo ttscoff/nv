@@ -1,9 +1,10 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <assert.h>
 
-#include "cmark-gfm.h"
-#include "syntax_extension.h"
-#include "buffer.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/syntax_extension.h"
+#include "apex_cmark/buffer.h"
 
 extern cmark_mem CMARK_DEFAULT_MEM_ALLOCATOR;
 

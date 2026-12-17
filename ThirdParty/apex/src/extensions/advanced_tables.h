@@ -14,8 +14,8 @@
 #ifndef APEX_ADVANCED_TABLES_H
 #define APEX_ADVANCED_TABLES_H
 
-#include "cmark-gfm.h"
-#include "cmark-gfm-extension_api.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
 #include <stdbool.h>
 
 #ifdef __cplusplus

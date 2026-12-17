@@ -1,10 +1,11 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "buffer.h"
-#include "houdini.h"
-#include "utf8.h"
+#include "apex_cmark/buffer.h"
+#include "apex_cmark/houdini.h"
+#include "apex_cmark/utf8.h"
 #include "entities.inc"
 
 /* Binary tree lookup code for entities added by JGM */

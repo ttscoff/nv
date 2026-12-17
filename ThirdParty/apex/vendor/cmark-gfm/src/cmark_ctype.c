@@ -1,6 +1,7 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdint.h>
 
-#include "cmark_ctype.h"
+#include "apex_cmark/cmark_ctype.h"
 
 /** 1 = space, 2 = punct, 3 = digit, 4 = alpha, 0 = other
  */

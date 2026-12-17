@@ -11,8 +11,8 @@
 #define APEX_METADATA_H
 
 #include <stdio.h>
-#include "cmark-gfm.h"
-#include "cmark-gfm-extension_api.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/cmark-gfm-extension_api.h"
 #include "../../include/apex/apex.h"
 
 #ifdef APEX_HAVE_LIBYAML

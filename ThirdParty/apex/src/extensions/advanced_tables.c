@@ -10,9 +10,9 @@
  */
 
 #include "advanced_tables.h"
-#include "parser.h"
-#include "node.h"
-#include "render.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/render.h"
 #include "table.h"
 #include "ial.h"
 #include <string.h>

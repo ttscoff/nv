@@ -5,10 +5,13 @@
 #include "test_helpers.h"
 #include "apex/apex.h"
 #include "../src/extensions/includes.h"
+#include "../src/extensions/metadata.h"
 #include "../src/ast_json.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <unistd.h>
+#include <sys/stat.h>
 
 void test_toc(void) {
     int suite_failures = suite_start();
@@ -778,6 +781,44 @@ void test_terminal_output(void) {
     test_result(out != NULL, "paginate_symbols terminal256 produces output");
     apex_free_string(out);
 
+    /* Definition lists whose terms are inline links, and whose bodies are
+     * blockquotes or inline markup, must render as terminal text. */
+    opts = apex_options_for_mode(APEX_MODE_UNIFIED);
+    opts.output_format = APEX_OUTPUT_TERMINAL256;
+    {
+        const char *deflist =
+            "[Masoc](https://example.com)\n"
+            ": > quoted text here\n"
+            "\n"
+            ": plain with **bold** and a [link](https://example.com/other) too\n";
+        out = apex_markdown_to_html(deflist, strlen(deflist), &opts);
+        assert_contains(out, "Masoc", "Terminal definition term link text");
+        assert_contains(out, "https://example.com)", "Terminal definition term URL");
+        assert_contains(out, "> quoted text here", "Terminal blockquote inside a definition");
+        assert_contains(out, "bold", "Terminal bold inside a definition");
+        assert_contains(out, "https://example.com/other)", "Terminal link URL inside a definition");
+        assert_contains(out, " too", "Terminal definition keeps the word after a link");
+        assert_not_contains(out, "blockquote>", "Terminal definition does not leak blockquote tags");
+        assert_not_contains(out, "<dd>", "Terminal definition does not leak dd tags");
+        assert_not_contains(out, "a href", "Terminal definition does not leak anchor tags");
+        assert_not_contains(out, "strong>", "Terminal definition does not leak strong tags");
+        apex_free_string(out);
+    }
+
+    /* Liquid tags are restored after terminal rendering, not left as placeholders. */
+    opts = apex_options_for_mode(APEX_MODE_UNIFIED);
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    {
+        const char *liquid = "{% img aligncenter /uploads/x.jpg 800 349 \"Brett holding map\" %}\n";
+        out = apex_markdown_to_html(liquid, strlen(liquid), &opts);
+        assert_contains(out, "{% img aligncenter /uploads/x.jpg 800 349 \"Brett holding map\" %}",
+                        "Terminal output restores Liquid tags");
+        assert_not_contains(out, "APEX_LIQUID_TAG_", "Terminal output has no Liquid placeholder");
+        test_result(out && apex_terminal_output_length() == strlen(out),
+                    "Terminal length includes the restored Liquid tag");
+        apex_free_string(out);
+    }
+
     bool had_failures = suite_end(suite_failures);
     print_suite_title("Terminal Output Tests", had_failures, false);
 }
@@ -1214,6 +1255,114 @@ void test_header_ids(void) {
     html = apex_markdown_to_html(mmd_link_middle, strlen(mmd_link_middle), &opts);
     assert_contains(html, "<a href=\"https://example.com\"", "MMD [id] in middle: remains link");
     apex_free_string(html);
+
+    /* Trailing [id] with no spaces is a manual header id in unified and MMD. */
+    const char *manual_id = "### This is the headline [custom-id]\n";
+    html = apex_markdown_to_html(manual_id, strlen(manual_id), &opts);
+    assert_contains(html, "id=\"custom-id\"", "Unified: trailing [custom-id] becomes the header id");
+    assert_contains(html, ">This is the headline</h3>", "Unified: [custom-id] is removed from the heading text");
+    apex_free_string(html);
+
+    const char *hyphen_id = "### Part [part-2]\n";
+    html = apex_markdown_to_html(hyphen_id, strlen(hyphen_id), &opts);
+    assert_contains(html, "id=\"part-2\"", "Unified: hyphenated [part-2] is an id");
+    assert_contains(html, ">Part</h3>", "Unified: [part-2] is removed from the heading text");
+    apex_free_string(html);
+
+    /* A space means the brackets are heading text, not an id. */
+    const char *spaced_brackets = "### This is the end [part 2]\n";
+    html = apex_markdown_to_html(spaced_brackets, strlen(spaced_brackets), &opts);
+    assert_contains(html, "[part 2]", "Unified: [part 2] stays in the heading");
+    assert_not_contains(html, "id=\"part 2\"", "Unified: spaced brackets are not the header id");
+    assert_not_contains(html, "id=\"part2\"", "Unified: spaced brackets are not compacted into an id");
+    apex_free_string(html);
+
+    apex_options mmd_mode = apex_options_for_mode(APEX_MODE_MULTIMARKDOWN);
+    html = apex_markdown_to_html(manual_id, strlen(manual_id), &mmd_mode);
+    assert_contains(html, "id=\"custom-id\"", "MMD mode: trailing [custom-id] is on by default");
+    assert_contains(html, ">This is the headline</h3>", "MMD mode: bracket id is removed from the heading");
+    apex_free_string(html);
+
+    apex_options gfm_mode = apex_options_for_mode(APEX_MODE_GFM);
+    html = apex_markdown_to_html(manual_id, strlen(manual_id), &gfm_mode);
+    assert_contains(html, "[custom-id]", "GFM: trailing [custom-id] stays in the heading");
+    assert_not_contains(html, "id=\"custom-id\"", "GFM: trailing [custom-id] is not a header id");
+    apex_free_string(html);
+
+    gfm_mode.mmd_header_ids = true;
+    html = apex_markdown_to_html(manual_id, strlen(manual_id), &gfm_mode);
+    assert_contains(html, "id=\"custom-id\"", "GFM with mmd_header_ids: trailing [custom-id] becomes the id");
+    assert_not_contains(html, "[custom-id]", "GFM with mmd_header_ids: bracket id is removed");
+    apex_free_string(html);
+
+    apex_options unified_off = apex_options_default();
+    unified_off.mmd_header_ids = false;
+    html = apex_markdown_to_html(manual_id, strlen(manual_id), &unified_off);
+    assert_contains(html, "[custom-id]", "Unified with mmd_header_ids off: brackets stay in the heading");
+    assert_not_contains(html, "id=\"custom-id\"", "Unified with mmd_header_ids off: brackets are not the id");
+    apex_free_string(html);
+
+    const char *kramdown_id = "# Title {#kid}\n";
+    html = apex_markdown_to_html(kramdown_id, strlen(kramdown_id), &unified_off);
+    assert_contains(html, "id=\"kid\"", "Kramdown {#id} still works when MMD header ids are off");
+    apex_free_string(html);
+
+    /* A heading of ~530 characters used to truncate the id attribute at 512
+     * bytes and drop the closing quote, so later headings were swallowed. */
+    {
+        FILE *f = fopen("tests/fixtures/long_heading_id_repro.md", "r");
+        if (!f) {
+            test_result(false, "long heading fixture opens");
+        } else {
+            fseek(f, 0, SEEK_END);
+            long file_size = ftell(f);
+            fseek(f, 0, SEEK_SET);
+            char *markdown = file_size > 0 ? malloc((size_t)file_size + 1) : NULL;
+            if (!markdown) {
+                test_result(false, "long heading fixture allocates");
+            } else {
+                size_t nread = fread(markdown, 1, (size_t)file_size, f);
+                markdown[nread] = '\0';
+                html = apex_markdown_to_html(markdown, nread, &opts);
+                assert_contains(html, "id=\"short-list-heading-stays-intact\"",
+                    "long heading: short list heading keeps a closed id");
+                assert_contains(html, "id=\"next-chapter-must-survive\"",
+                    "long heading: following h2 keeps its own id");
+                assert_contains(html, "id=\"final-marker\"",
+                    "long heading: final h2 keeps its own id");
+                assert_contains(html, "id=\"the-media-does-influence-our-thinking-",
+                    "long heading: truncated slug still identifies the heading");
+                assert_not_contains(html, "contrarian-trades-at-this-juncture\"",
+                    "long heading: slug is truncated");
+                assert_not_contains(html, "indias-answ>",
+                    "long heading: truncation keeps the closing quote");
+                int heading_tags = 0;
+                int closed_ids = 0;
+                for (const char *p = html; p && *p; ) {
+                    const char *tag = strstr(p, "<h");
+                    if (!tag) break;
+                    if (tag[2] < '1' || tag[2] > '6') {
+                        p = tag + 2;
+                        continue;
+                    }
+                    const char *end = strchr(tag, '>');
+                    if (!end) break;
+                    heading_tags++;
+                    const char *idat = strstr(tag, "id=\"");
+                    if (idat && idat < end) {
+                        const char *quote = strchr(idat + 4, '"');
+                        if (quote && quote < end) closed_ids++;
+                    }
+                    p = end + 1;
+                }
+                test_result(heading_tags == 9 && closed_ids == 9,
+                    "long heading: every heading id closes before >");
+                apex_free_string(html);
+                free(markdown);
+            }
+            fclose(f);
+        }
+    }
 
     /* Table cell text must not be injected into later heading tags.
      * GFM table nodes are numbered just above CMARK_NODE_HEADING, so a range
@@ -1695,7 +1844,115 @@ void test_citations(void) {
     html = apex_markdown_to_html(pandoc_multiple, strlen(pandoc_multiple), &opts);
     assert_contains(html, "doe99", "Multiple citations include first key");
     assert_contains(html, "smith2000", "Multiple citations include second key");
+    assert_contains(html, "(Doe, John 1999; Smith, Jane 2000)",
+                    "Citation cluster is one parenthetical group");
+    assert_not_contains(html, "]", "Citation cluster does not leave a raw bracket");
+    assert_not_contains(html, "Smith, Jane (2000)",
+                        "Second cluster key is not an author-in-text cite");
+    assert_not_contains(html, "</a>;", "Citation cluster is not two separate links");
     apex_free_string(html);
+
+    const char *prefixed_cluster = "See [see @doe99, pp. 3; @smith2000, chap. 2].";
+    html = apex_markdown_to_html(prefixed_cluster, strlen(prefixed_cluster), &opts);
+    assert_contains(html, "(see Doe, John 1999, pp. 3; Smith, Jane 2000, chap. 2)",
+                    "Citation cluster keeps prefix, locators, and one set of brackets");
+    assert_not_contains(html, "]", "Prefixed citation cluster does not leave a raw bracket");
+    apex_free_string(html);
+
+    /* No CSL file keeps author-year */
+    const char *author_year = "See [@doe99].";
+    html = apex_markdown_to_html(author_year, strlen(author_year), &opts);
+    assert_contains(html, "(Doe, John 1999)", "No CSL file keeps author-year citations");
+    apex_free_string(html);
+
+    /* Unreadable CSL falls back to author-year and still converts */
+    {
+        apex_options broken = opts;
+        broken.csl_file = "fixtures/citations/missing.csl";
+        html = apex_markdown_to_html(author_year, strlen(author_year), &broken);
+        assert_contains(html, "(Doe, John 1999)",
+                        "Unreadable CSL file falls back to author-year");
+        assert_contains(html, "citation", "Unreadable CSL file still renders a citation");
+        apex_free_string(html);
+    }
+
+    /* Numeric CSL: superscript numbers, numbered bibliography */
+    {
+        apex_options numeric = opts;
+        numeric.csl_file = "fixtures/citations/numeric.csl";
+        numeric.suppress_bibliography = false;
+        const char *numeric_md =
+            "See [@doe99; @smith2000].\n\n<!-- REFERENCES -->";
+        html = apex_markdown_to_html(numeric_md, strlen(numeric_md), &numeric);
+        assert_contains(html, "<sup>1\xE2\x80\x93" "2</sup>",
+                        "Numeric CSL collapses a consecutive citation range");
+        assert_not_contains(html, "(Doe, John 1999)",
+                            "Numeric CSL does not render author-year in the text");
+        assert_contains(html, "1.", "Numeric CSL numbers the bibliography");
+        assert_contains(html, "Doe, John", "Numeric bibliography still includes the author");
+        apex_free_string(html);
+
+        const char *range_md =
+            "See [@doe99; @smith2000; @smith2004].\n\n"
+            "Again [@doe99].\n\n"
+            "Gap [@doe99; @smith2004].\n\n"
+            "<!-- REFERENCES -->";
+        html = apex_markdown_to_html(range_md, strlen(range_md), &numeric);
+        assert_contains(html, "<sup>1\xE2\x80\x93" "3</sup>",
+                        "Numeric CSL collapses three consecutive numbers");
+        assert_contains(html, "<sup>1,3</sup>",
+                        "Numeric CSL keeps a gap between citation numbers");
+        apex_free_string(html);
+    }
+
+    /* Author-date bibliography is alphabetical, not reverse citation order */
+    {
+        const char *sorted_md =
+            "See [@doe99].\n\nSee [@smith2000].\n\n<!-- REFERENCES -->";
+        html = apex_markdown_to_html(sorted_md, strlen(sorted_md), &opts);
+        const char *refs = html ? strstr(html, "id=\"refs\"") : NULL;
+        const char *doe = refs ? strstr(refs, "ref-doe99") : NULL;
+        const char *smith = refs ? strstr(refs, "ref-smith2000") : NULL;
+        test_result(doe && smith && doe < smith,
+                    "Author-date bibliography is alphabetical by author");
+        apex_free_string(html);
+    }
+
+    /* Same author and year are disambiguated, and et-al uses the style */
+    {
+        apex_options names = opts;
+        const char *name_bib = "fixtures/citations/names.bib";
+        const char *name_bibs[] = {name_bib, NULL};
+        names.bibliography_files = (char **)name_bibs;
+        const char *same_year = "See [@doe99; @doe99b].";
+        html = apex_markdown_to_html(same_year, strlen(same_year), &names);
+        assert_contains(html, "(Doe, John 1999a; Doe, John 1999b)",
+                        "Same author and year get disambiguation letters");
+        apex_free_string(html);
+
+        names.csl_file = "fixtures/citations/etal.csl";
+        const char *etal_md = "See [@zhou2024].\n\n<!-- REFERENCES -->";
+        html = apex_markdown_to_html(etal_md, strlen(etal_md), &names);
+        assert_contains(html, "(Zhou, W. et al. 2024)",
+                        "CSL et-al and initials format the citation");
+        assert_contains(html, "Zhou, W. et al. 2024",
+                        "CSL et-al and the date year format the bibliography");
+        apex_free_string(html);
+    }
+
+    /* CSL JSON bibliography */
+    {
+        apex_options json_opts = opts;
+        const char *json_bib = "fixtures/citations/refs.json";
+        const char *json_bibs[] = {json_bib, NULL};
+        json_opts.bibliography_files = (char **)json_bibs;
+        const char *json_md = "See [@doe99].\n\n<!-- REFERENCES -->";
+        html = apex_markdown_to_html(json_md, strlen(json_md), &json_opts);
+        assert_contains(html, "(Doe, John 1999)", "CSL JSON citation resolves author and year");
+        assert_contains(html, "Article Title", "CSL JSON bibliography includes the title");
+        assert_contains(html, "Journal Name", "CSL JSON bibliography includes the container");
+        apex_free_string(html);
+    }
 
     /* Test author-in-text citation */
     const char *pandoc_author = "@smith04 says blah.";
@@ -2467,6 +2724,189 @@ void test_output_formats(void) {
 
     bool had_failures = suite_end(suite_failures);
     print_suite_title("Output Format Coverage Tests", had_failures, false);
+}
+
+static char *strip_ansi_codes(const char *src) {
+    size_t n = src ? strlen(src) : 0;
+    char *out = malloc(n + 1);
+    if (!out) return NULL;
+    size_t w = 0;
+    for (size_t i = 0; src && src[i]; ) {
+        if (src[i] == '\033' && src[i + 1] == '[') {
+            i += 2;
+            while (src[i] && src[i] != 'm') i++;
+            if (src[i] == 'm') i++;
+            continue;
+        }
+        out[w++] = src[i++];
+    }
+    out[w] = '\0';
+    return out;
+}
+
+static void write_theme_file(const char *home, const char *name, const char *body) {
+    char dir[512];
+    snprintf(dir, sizeof(dir), "%s/.config/apex/terminal/themes", home);
+    char cmd[640];
+    snprintf(cmd, sizeof(cmd), "mkdir -p \"%s\"", dir);
+    test_result(system(cmd) == 0, "create temp theme directory");
+    char path[576];
+    snprintf(path, sizeof(path), "%s/%s.theme", dir, name);
+    FILE *fp = fopen(path, "w");
+    test_result(fp != NULL, "open temp theme file");
+    if (!fp) return;
+    fputs(body, fp);
+    fclose(fp);
+}
+
+void test_terminal_metadata(void) {
+    int suite_failures = suite_start();
+    print_suite_title("Terminal Metadata Header", false, true);
+
+    const char *saved_home = getenv("HOME");
+    char *home_copy = saved_home ? strdup(saved_home) : NULL;
+    char home_tmpl[] = "/tmp/apex-term-meta-XXXXXX";
+    char *temp_home = mkdtemp(home_tmpl);
+    test_result(temp_home != NULL, "temp HOME for theme isolation");
+    if (temp_home) setenv("HOME", temp_home, 1);
+
+    apex_options opts = apex_options_default();
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    const char *yaml =
+        "---\n"
+        "title: Hello World\n"
+        "author: Brett\n"
+        "---\n"
+        "Body text\n";
+    char *out = apex_markdown_to_html(yaml, strlen(yaml), &opts);
+    char *plain = strip_ansi_codes(out);
+    assert_contains(plain, "title: Hello World\nauthor: Brett\n", "YAML metadata stays in source order");
+    assert_contains(plain, "══════════════════\n\nBody text", "rule matches the longest line and leaves one blank line");
+    assert_contains(out, "\033[2m", "default metadata style is dim");
+    apex_free_string(out);
+    free(plain);
+
+    opts.output_format = APEX_OUTPUT_TERMINAL256;
+    out = apex_markdown_to_html(yaml, strlen(yaml), &opts);
+    assert_contains(out, "\033[2m", "terminal256 default metadata style is dim");
+    apex_free_string(out);
+
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    out = apex_markdown_to_html("Just a paragraph.\n", 19, &opts);
+    plain = strip_ansi_codes(out);
+    assert_not_contains(plain, "═", "no metadata means no rule");
+    assert_contains(plain, "Just a paragraph.", "body still renders");
+    apex_free_string(out);
+    free(plain);
+
+    const char *pandoc = "% The Title\n% The Author\n% 2020-01-01\n\nHello body\n";
+    out = apex_markdown_to_html(pandoc, strlen(pandoc), &opts);
+    plain = strip_ansi_codes(out);
+    assert_contains(plain,
+                    "title: The Title\nauthor: The Author\ndate: 2020-01-01\n══════════════════\n\n",
+                    "Pandoc title block becomes title, author, and date");
+    apex_free_string(out);
+    free(plain);
+
+    opts = apex_options_for_mode(APEX_MODE_MULTIMARKDOWN);
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    const char *mmd = "Title: Hello World\nAuthor: Brett\n\nParagraph\n";
+    out = apex_markdown_to_html(mmd, strlen(mmd), &opts);
+    plain = strip_ansi_codes(out);
+    assert_contains(plain, "Title: Hello World\nAuthor: Brett\n══════════════════\n\n",
+                    "MultiMarkdown keys keep source spelling and order");
+    apex_free_string(out);
+    free(plain);
+
+    opts = apex_options_for_mode(APEX_MODE_COMMONMARK);
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    out = apex_markdown_to_html(yaml, strlen(yaml), &opts);
+    plain = strip_ansi_codes(out);
+    assert_not_contains(plain, "═", "CommonMark does not print a metadata header");
+    apex_free_string(out);
+    free(plain);
+
+    apex_metadata_item title = { "title", "Hello", NULL };
+    apex_metadata_item notes = { "notes", "line one\nline two\n", &title };
+    apex_metadata_item blank = { "skipme", "", &notes };
+    opts = apex_options_default();
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    opts.terminal_document_metadata_explicit = true;
+    opts.terminal_document_metadata = &blank;
+    out = apex_markdown_to_html("Body\n", 5, &opts);
+    plain = strip_ansi_codes(out);
+    assert_contains(plain, "title: Hello\nnotes: line one\nline two\n═══════════════\n\nBody",
+                    "multiline value sets the rule width and does not repeat the key");
+    assert_not_contains(plain, "skipme", "empty metadata value is skipped");
+    apex_free_string(out);
+    free(plain);
+
+    opts.terminal_document_metadata = NULL;
+    out = apex_markdown_to_html(yaml, strlen(yaml), &opts);
+    plain = strip_ansi_codes(out);
+    assert_not_contains(plain, "title:", "explicit empty document metadata suppresses the header");
+    assert_contains(plain, "Body text", "body remains when the header is suppressed");
+    apex_free_string(out);
+    free(plain);
+
+    apex_metadata_item invalid_utf8 = { "k", "\xE2\x41\x42", NULL };
+    opts = apex_options_default();
+    opts.output_format = APEX_OUTPUT_TERMINAL;
+    opts.terminal_document_metadata_explicit = true;
+    opts.terminal_document_metadata = &invalid_utf8;
+    out = apex_markdown_to_html("Body\n", 5, &opts);
+    plain = strip_ansi_codes(out);
+    assert_contains(plain, "k: \xE2\x41\x42\n══════\n",
+                    "invalid UTF-8 bytes each count as one column");
+    apex_free_string(out);
+    free(plain);
+
+    apex_metadata_item valid_utf8 = { "k", "\xC3\xA9", NULL };
+    opts.terminal_document_metadata = &valid_utf8;
+    out = apex_markdown_to_html("Body\n", 5, &opts);
+    plain = strip_ansi_codes(out);
+    assert_contains(plain, "k: \xC3\xA9\n════\n",
+                    "a valid multibyte code point counts as one column");
+    apex_free_string(out);
+    free(plain);
+
+    if (temp_home) {
+        write_theme_file(temp_home, "meta-libyaml",
+                         "h1:\n  color: red\nmetadata:\n  key: \"b intense_red\"\n  color: \"u intense_blue\"\n  border: \"intense_green\"\n  marker: \"b yellow\"\n");
+        opts = apex_options_default();
+        opts.output_format = APEX_OUTPUT_TERMINAL;
+        opts.theme_name = "meta-libyaml";
+        out = apex_markdown_to_html(yaml, strlen(yaml), &opts);
+        plain = strip_ansi_codes(out);
+        assert_contains(plain, "title: Hello World\nauthor: Brett\n", "themed header has no marker prefix");
+        assert_contains(out, "\033[1m", "metadata.key applies bold");
+        assert_contains(out, "\033[91m", "metadata.key applies intense red");
+        assert_contains(out, "\033[4m", "metadata.color applies underline");
+        assert_contains(out, "\033[94m", "metadata.color applies intense blue");
+        assert_contains(out, "\033[92m", "metadata.border applies intense green");
+        apex_free_string(out);
+        free(plain);
+
+        write_theme_file(temp_home, "meta-inherit",
+                         "metadata:\n  color: \"intense_blue\"\n  border: \"intense_green\"\n  marker: \"b yellow\"\n");
+        opts.theme_name = "meta-inherit";
+        out = apex_markdown_to_html(yaml, strlen(yaml), &opts);
+        assert_contains(out, "\033[94m", "omitted metadata.key inherits metadata.color");
+        plain = strip_ansi_codes(out);
+        assert_contains(plain, "title: Hello World\n", "omitted key still prints the key text");
+        apex_free_string(out);
+        free(plain);
+    }
+
+    if (home_copy) {
+        setenv("HOME", home_copy, 1);
+        free(home_copy);
+    } else {
+        unsetenv("HOME");
+    }
+
+    bool had_failures = suite_end(suite_failures);
+    print_suite_title("Terminal Metadata Header", had_failures, false);
 }
 
 

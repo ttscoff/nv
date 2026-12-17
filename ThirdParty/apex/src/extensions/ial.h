@@ -12,7 +12,7 @@
 #define APEX_IAL_H
 
 #include <stdbool.h>
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 
 /* Forward declaration - actual definition in apex/apex.h */
 #ifndef APEX_MODE_DEFINED

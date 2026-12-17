@@ -1,3 +1,4 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 /**
  * Block parsing implementation.
  *
@@ -10,19 +11,19 @@
 #include <stdio.h>
 #include <limits.h>
 
-#include "cmark_ctype.h"
-#include "syntax_extension.h"
+#include "apex_cmark/cmark_ctype.h"
+#include "apex_cmark/syntax_extension.h"
 #include "config.h"
-#include "parser.h"
-#include "cmark-gfm.h"
-#include "node.h"
-#include "references.h"
-#include "utf8.h"
-#include "scanners.h"
-#include "inlines.h"
-#include "houdini.h"
-#include "buffer.h"
-#include "footnotes.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/references.h"
+#include "apex_cmark/utf8.h"
+#include "apex_cmark/scanners.h"
+#include "apex_cmark/inlines.h"
+#include "apex_cmark/houdini.h"
+#include "apex_cmark/buffer.h"
+#include "apex_cmark/footnotes.h"
 
 #define CODE_INDENT 4
 #define TAB_STOP 4

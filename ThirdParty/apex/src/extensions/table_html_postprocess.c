@@ -7,7 +7,7 @@
  */
 
 #include "table_html_postprocess.h"
-#include "cmark-gfm-core-extensions.h"
+#include "apex_cmark/cmark-gfm-core-extensions.h"
 #include "table.h"  /* For CMARK_NODE_TABLE_ROW, CMARK_NODE_TABLE_CELL */
 #include <stdio.h>
 #include <stdlib.h>

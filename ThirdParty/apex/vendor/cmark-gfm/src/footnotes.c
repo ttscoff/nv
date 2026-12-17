@@ -1,8 +1,9 @@
-#include "cmark-gfm.h"
-#include "parser.h"
-#include "footnotes.h"
-#include "inlines.h"
-#include "chunk.h"
+#include "apex_cmark/apex_cmark_prefix.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/parser.h"
+#include "apex_cmark/footnotes.h"
+#include "apex_cmark/inlines.h"
+#include "apex_cmark/chunk.h"
 
 static void footnote_free(cmark_map *map, cmark_map_entry *_ref) {
   cmark_footnote *ref = (cmark_footnote *)_ref;

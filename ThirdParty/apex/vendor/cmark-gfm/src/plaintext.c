@@ -1,6 +1,7 @@
-#include "node.h"
-#include "syntax_extension.h"
-#include "render.h"
+#include "apex_cmark/apex_cmark_prefix.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/syntax_extension.h"
+#include "apex_cmark/render.h"
 
 #define OUT(s, wrap, escaping) renderer->out(renderer, node, s, wrap, escaping)
 #define LIT(s) renderer->out(renderer, node, s, false, LITERAL)

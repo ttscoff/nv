@@ -1,10 +1,11 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <assert.h>
 #include <stdlib.h>
 
 #include "config.h"
-#include "node.h"
-#include "cmark-gfm.h"
-#include "iterator.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/iterator.h"
 
 cmark_iter *cmark_iter_new(cmark_node *root) {
   if (root == NULL) {

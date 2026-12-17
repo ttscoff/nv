@@ -107,6 +107,19 @@ void test_math(void) {
     assert_contains(html, "x+y=z", "LaTeX display math content");
     apex_free_string(html);
 
+    /* Escaped brackets inside emphasis are not display math. * , and
+     * spaces do not qualify as an equation on their own. */
+    html = apex_markdown_to_html("**\\[**, **\\]**", 14, &opts);
+    assert_contains(html, "<strong>[</strong>, <strong>]</strong>",
+                    "Bold escaped brackets stay brackets");
+    assert_not_contains(html, "class=\"math", "Emphasis stars are not display math");
+    apex_free_string(html);
+
+    html = apex_markdown_to_html("Product \\[a*b\\] end", 18, &opts);
+    assert_contains(html, "class=\"math display\"", "Display math with a star still matches");
+    assert_contains(html, "a*b", "Display math keeps the star operator");
+    apex_free_string(html);
+
     html = apex_markdown_to_html("Not math \\(\\) here", 18, &opts);
     assert_not_contains(html, "class=\"math", "Empty LaTeX delimiters are not math");
     apex_free_string(html);
@@ -1959,6 +1972,137 @@ void test_definition_lists(void) {
         apex_free_string(html);
     }
 
+    /* A term that is only an inline link still has a colon in https://.
+     * That must not be treated as a reference definition. */
+    {
+        const char *link_term = "[Masoc](https://example.com)\n: A solid photo editor";
+        html = apex_markdown_to_html(link_term, strlen(link_term), &opts);
+        assert_contains(html, "<dl>", "Inline-link term starts a definition list");
+        assert_contains(html, "<dt><a href=\"https://example.com\">Masoc</a></dt>",
+                        "Inline-link term is the definition term");
+        assert_contains(html, "<dd>A solid photo editor</dd>", "Definition under an inline-link term");
+        assert_not_contains(html, "<p><a href=\"https://example.com\">Masoc</a></p>",
+                            "Inline-link term is not left as its own paragraph");
+        apex_free_string(html);
+    }
+
+    /* IAL on a link inside a definition term becomes a class on that link. */
+    {
+        const char *ial_term =
+            "[Pro](https://example.com/pro/ \"Pro\") [Setapp](https://example.com/setapp){:.setapplink}\n"
+            ": A menu bar manager\n";
+        html = apex_markdown_to_html(ial_term, strlen(ial_term), &opts);
+        assert_contains(html, "class=\"setapplink\"", "Definition term link IAL becomes a class");
+        assert_contains(html, "href=\"https://example.com/setapp\"", "Setapp link kept in the term");
+        assert_not_contains(html, "{:.setapplink}", "Definition term IAL is not left as text");
+        assert_not_contains(html, "href=\"https://example.com/pro/\" class=\"setapplink\"",
+                            "IAL class stays on the link it follows");
+        const char *pro = html ? strstr(html, "https://example.com/pro/") : NULL;
+        const char *setapp = html ? strstr(html, "setapplink") : NULL;
+        test_result(pro && setapp && setapp > pro, "Class is on the later term link");
+        apex_free_string(html);
+    }
+
+    {
+        const char *quoted =
+            "[Masoc](https://example.com)\n"
+            ": > quoted text here\n"
+            "\n"
+            ": plain follow-up";
+        html = apex_markdown_to_html(quoted, strlen(quoted), &opts);
+        assert_contains(html, "<dt><a href=\"https://example.com\">Masoc</a></dt>",
+                        "Quoted definition keeps the link term");
+        assert_contains(html, "<blockquote>", "Blockquote inside a definition");
+        assert_contains(html, "quoted text here", "Blockquote definition text");
+        assert_contains(html, "<dd>plain follow-up</dd>", "Second definition after a blockquote");
+        apex_free_string(html);
+    }
+
+    {
+        const char *ref = "[ref]: https://example.com\n\nSee [ref].\n";
+        html = apex_markdown_to_html(ref, strlen(ref), &opts);
+        assert_not_contains(html, "<dl>", "Link reference definition is not a definition list");
+        assert_contains(html, "href=\"https://example.com\"", "Link reference definition still resolves");
+        apex_free_string(html);
+    }
+
+    /* A footnote marker inside a definition stays a footnote, and the note remains. */
+    {
+        const char *noted =
+            "Intro[^a].\n"
+            "\n"
+            "Traverse\n"
+            ": A writing tool[^dl].\n"
+            ": $1\n"
+            "\n"
+            "[^a]: First note.\n"
+            "[^dl]: Definition note.\n";
+        html = apex_markdown_to_html(noted, strlen(noted), &opts);
+        assert_contains(html, "<dd>A writing tool<sup class=\"footnote-ref\"><a href=\"#fn-dl\" id=\"fnref-dl\" data-footnote-ref>2</a></sup>.</dd>",
+                        "Footnote marker in a definition links to its note");
+        assert_contains(html, "id=\"fn-dl\"", "Footnote definition is kept");
+        assert_contains(html, "Definition note.", "Footnote definition text is kept");
+        assert_contains(html, "<dd>$1</dd>", "Later definition is kept");
+        assert_not_contains(html, "[^dl]", "Footnote marker is not left literal");
+        assert_not_contains(html, "%%APEXFN", "Footnote placeholder is not left in the output");
+        apex_free_string(html);
+    }
+
+    {
+        const char *coded =
+            "Term\n"
+            ": See `[^dl]` in code.\n"
+            "\n"
+            "[^dl]: Unused.\n";
+        html = apex_markdown_to_html(coded, strlen(coded), &opts);
+        assert_contains(html, "<code>[^dl]</code>", "Footnote marker in code stays literal");
+        assert_not_contains(html, "footnote-ref", "Code-span footnote marker is not a reference");
+        apex_free_string(html);
+    }
+
+    /* CSS ::before inside a style block is not a one-line definition. */
+    {
+        const char *styled =
+            "<style>\n"
+            "dt .setapplink:hover::before,\n"
+            "a.setapplink:hover::before,\n"
+            "dt .setapplink:focus::before,\n"
+            "a.setapplink:focus::before {\n"
+            "  width: 105px;\n"
+            "}\n"
+            "</style>\n"
+            "\n"
+            "Term\n"
+            ": definition\n";
+        html = apex_markdown_to_html(styled, strlen(styled), &opts);
+        assert_contains(html, "<style>", "Style element is preserved");
+        assert_contains(html, "a.setapplink:focus::before", "CSS ::before stays inside the style block");
+        assert_not_contains(html, "<dt>dt .setapplink:hover</dt>", "Style block is not a definition list");
+        assert_not_contains(html, "<dd>before,</dd>", "CSS after :: is not a definition");
+        assert_contains(html, "<dt>Term</dt>", "Definition list after a style block still works");
+        assert_contains(html, "<dd>definition</dd>", "Definition after a style block still works");
+        apex_free_string(html);
+    }
+
+    {
+        const char *oneline = "<style>a.hover::before { content: \"\"; }</style>\n";
+        html = apex_markdown_to_html(oneline, strlen(oneline), &opts);
+        assert_contains(html, "a.hover::before", "One-line style block keeps ::before");
+        assert_not_contains(html, "<dl>", "One-line style block is not a definition list");
+        apex_free_string(html);
+    }
+
+    {
+        const char *script =
+            "<script>\n"
+            "const pair = \"a::b\";\n"
+            "</script>\n";
+        html = apex_markdown_to_html(script, strlen(script), &opts);
+        assert_contains(html, "a::b", "Script block keeps ::");
+        assert_not_contains(html, "<dl>", "Script block is not a definition list");
+        apex_free_string(html);
+    }
+
     bool had_failures = suite_end(suite_failures);
     print_suite_title("Definition Lists Tests", had_failures, false);
 }
@@ -2386,9 +2530,16 @@ void test_html_markdown_attributes(void) {
     html = apex_markdown_to_html(fn_in_block, strlen(fn_in_block), &opts);
     assert_contains(html, "class=\"footnote-ref\"", "markdown=\"1\" resolves reference footnotes");
     assert_contains(html, "href=\"#fn-note\"", "markdown=\"1\" footnote links to block anchor");
-    assert_contains(html, "<section class=\"footnotes\"", "markdown=\"1\" footnotes section rendered in block");
-    assert_contains(html, "Footnote text.", "markdown=\"1\" footnote definition rendered in block");
+    assert_contains(html, "Footnote text.", "markdown=\"1\" footnote definition is kept");
     assert_not_contains(html, "See footnote[^note]", "markdown=\"1\" footnote not left literal");
+    assert_not_contains(html, "%%APEXFN", "markdown=\"1\" footnote placeholder is removed");
+    {
+        const char *end_block = html ? strstr(html, "</blockquote>") : NULL;
+        const char *section = html ? strstr(html, "<section class=\"footnotes\"") : NULL;
+        const char *second = section ? strstr(section + 1, "<section class=\"footnotes\"") : NULL;
+        test_result(end_block && section && section > end_block && !second,
+                    "markdown=\"1\" footnote joins the document footnote section");
+    }
     apex_free_string(html);
 
     bool had_failures = suite_end(suite_failures);
@@ -2699,6 +2850,65 @@ void test_fenced_divs(void) {
     assert_contains(html, "Second div", "Second div content");
     assert_contains(html, "Third div", "Third div content");
     apex_free_string(html);
+
+    /* Footnotes inside a div join the document list, in reading order. */
+    {
+        const char *noted =
+            "Before[^a].\n"
+            "\n"
+            "::: outer\n"
+            "First[^b].\n"
+            "\n"
+            "::: inner\n"
+            "Second[^c].\n"
+            ":::\n"
+            "\n"
+            "Third[^d].\n"
+            ":::\n"
+            "\n"
+            "After[^e].\n"
+            "\n"
+            "[^a]: Before note.\n"
+            "[^b]: First note.\n"
+            "[^c]: Second note.\n"
+            "[^d]: Third note.\n"
+            "[^e]: After note.\n";
+        html = apex_markdown_to_html(noted, strlen(noted), &opts);
+        assert_contains(html, "First<sup class=\"footnote-ref\"><a href=\"#fn-b\" id=\"fnref-b\" data-footnote-ref>2</a></sup>.",
+                        "First div footnote is numbered with the document");
+        assert_contains(html, "Second<sup class=\"footnote-ref\"><a href=\"#fn-c\" id=\"fnref-c\" data-footnote-ref>3</a></sup>.",
+                        "Nested div footnote keeps its place in the sequence");
+        assert_contains(html, "Third<sup class=\"footnote-ref\"><a href=\"#fn-d\" id=\"fnref-d\" data-footnote-ref>4</a></sup>.",
+                        "Later footnote in the outer div follows the nested one");
+        assert_contains(html, "After<sup class=\"footnote-ref\"><a href=\"#fn-e\" id=\"fnref-e\" data-footnote-ref>5</a></sup>.",
+                        "Footnote after the div follows footnotes inside it");
+        assert_contains(html, "Second note.", "Nested div footnote text is kept");
+        assert_not_contains(html, "%%APEXFN", "Div footnote placeholder is removed");
+        const char *outer_end = html ? strstr(html, "</div>") : NULL;
+        const char *section = html ? strstr(html, "<section class=\"footnotes\"") : NULL;
+        const char *second = section ? strstr(section + 1, "<section class=\"footnotes\"") : NULL;
+        test_result(outer_end && section && section > outer_end && !second,
+                    "Div footnotes share the document footnote section");
+        apex_free_string(html);
+    }
+
+    {
+        const char *coded =
+            "::: note\n"
+            "See `[^n]` in code.\n"
+            "\n"
+            "```\n"
+            "[^n]\n"
+            "```\n"
+            ":::\n"
+            "\n"
+            "[^n]: Unused.\n";
+        html = apex_markdown_to_html(coded, strlen(coded), &opts);
+        assert_contains(html, "<code>[^n]</code>", "Code span inside a div keeps a literal marker");
+        assert_contains(html, "<pre><code>[^n]\n</code></pre>", "Code block inside a div keeps a literal marker");
+        assert_not_contains(html, "footnote-ref", "Code markers inside a div are not footnotes");
+        apex_free_string(html);
+    }
 
     bool had_failures = suite_end(suite_failures);
     print_suite_title("Fenced Divs Tests", had_failures, false);
@@ -3035,6 +3245,29 @@ void test_emoji(void) {
     /* Autocorrect still fixes safe typos; all-digit fuzzy must not run */
     html = apex_markdown_to_html(":smlie:", 7, &unified);
     assert_contains(html, "😄", "Typo :smlie: still autocorrects to smile");
+    apex_free_string(html);
+
+    /* Shortcodes inside a URL stay as typed. Link text and prose still convert. */
+    const char *emoji_urls =
+        "![x](/a/:smlie:/img.png)\n\n"
+        "[see :smile:](/a/:smlie:/link.html)\n\n"
+        "<img src=\"/a/:smlie:/raw.png\">\n\n"
+        "[elink][er]\n\n"
+        "[er]: /a/:smlie:/ref.html \"say :smile:\"\n\n"
+        "<https://x.com/:smile:/auto>\n\n"
+        "see http://x.com/:smlie:/bare here\n\n"
+        "prose :smile: and :smlie:\n";
+    html = apex_markdown_to_html(emoji_urls, strlen(emoji_urls), &unified);
+    assert_contains(html, "src=\"/a/:smlie:/img.png\"", "Fuzzy shortcode stays in an image destination");
+    assert_contains(html, "href=\"/a/:smlie:/link.html\"", "Fuzzy shortcode stays in a link destination");
+    assert_contains(html, "see 😄", "Emoji still converts in link text");
+    assert_contains(html, "src=\"/a/:smlie:/raw.png\"", "Fuzzy shortcode stays in a raw image attribute");
+    assert_contains(html, "href=\"/a/:smlie:/ref.html\"", "Fuzzy shortcode stays in a reference definition URL");
+    assert_contains(html, "href=\"https://x.com/:smile:/auto\"", "Exact shortcode stays in an autolink href");
+    assert_contains(html, ">https://x.com/:smile:/auto<", "Exact shortcode stays in autolink text");
+    assert_contains(html, "href=\"http://x.com/:smlie:/bare\"", "Fuzzy shortcode stays in a bare URL");
+    assert_contains(html, ">http://x.com/:smlie:/bare<", "Fuzzy shortcode stays in bare URL text");
+    assert_contains(html, "prose 😄 and 😄", "Emoji in prose still converts beside a URL");
     apex_free_string(html);
 
     bool had_failures = suite_end(suite_failures);
@@ -3550,6 +3783,65 @@ void test_sup_sub(void) {
     assert_contains(html, "<mark>highlight</mark>", "Highlight processed in nested list line");
     apex_free_string(html);
 
+    /* Tildes and carets in URLs stay literal. */
+    const char *urls =
+        "![x](/a/iCloud~net~shinyfrog~lettera/e.png)\n\n"
+        "[a](/a/b~c~d/e.html)\n\n"
+        "![pic](~/Pictures/b.png)\n\n"
+        "<img src=\"/a/iCloud~net~shinyfrog~lettera/e.png\" width=\"392px\">\n\n"
+        "<a href=\"/a/b^c/d\">x</a>\n\n"
+        "[link][r]\n\n"
+        "[r]: /a/b~c~d/e.html \"t~x~y\"\n\n"
+        "<https://x.com/a~b~c>\n\n"
+        "see http://x.com/~user/a~b~c/z here\n";
+    html = apex_markdown_to_html(urls, strlen(urls), &opts);
+    assert_contains(html, "src=\"/a/iCloud~net~shinyfrog~lettera/e.png\"", "Tildes stay in an image destination");
+    assert_contains(html, "href=\"/a/b~c~d/e.html\"", "Tildes stay in a link destination");
+    assert_contains(html, "<img", "Home path in a destination is still an image");
+    assert_contains(html, "src=\"~/Pictures/b.png\"", "Home path stays in an image destination");
+    assert_contains(html, "src=\"/a/iCloud~net~shinyfrog~lettera/e.png\" width=\"392px\"", "Tildes stay in a raw img attribute");
+    assert_contains(html, "href=\"/a/b^c/d\"", "Caret stays in a raw href");
+    assert_contains(html, "href=\"/a/b~c~d/e.html\"", "Tildes stay in a reference definition URL");
+    assert_contains(html, "title=\"t~x~y\"", "Tildes stay in a reference definition title");
+    assert_contains(html, "href=\"https://x.com/a~b~c\"", "Tildes stay in an autolink");
+    assert_contains(html, "href=\"http://x.com/~user/a~b~c/z\"", "Tildes stay in a bare URL");
+    assert_not_contains(html, "<sub>", "URLs are not rewritten into subscript");
+    assert_not_contains(html, "%3Csub", "URL tags are not percent-encoded subscript");
+    assert_not_contains(html, "<u>", "Bare URLs are not rewritten into underline");
+    assert_not_contains(html, "<sup>", "Carets in URLs are not rewritten into superscript");
+    apex_free_string(html);
+
+    /* Prose still converts in the same document as a URL. Link text converts; the destination does not. */
+    const char *urls_with_prose =
+        "![x](/a/iCloud~net~shinyfrog~lettera/e.png)\n\n"
+        "H~2~O and ~under~ and E=mc^2\n\n"
+        "[H~2~O](/a/b~c~d)\n";
+    html = apex_markdown_to_html(urls_with_prose, strlen(urls_with_prose), &opts);
+    assert_contains(html, "src=\"/a/iCloud~net~shinyfrog~lettera/e.png\"", "Image destination stays literal beside prose");
+    assert_contains(html, "H<sub>2</sub>O", "Subscript still works beside a URL");
+    assert_contains(html, "<u>under</u>", "Underline still works beside a URL");
+    assert_contains(html, "E=mc<sup>2</sup>", "Superscript still works beside a URL");
+    assert_contains(html, "href=\"/a/b~c~d\"", "Link destination stays literal when the link text has a subscript");
+    assert_contains(html, "<sub>2</sub>", "Subscript still works in link text");
+    apex_free_string(html);
+
+    /* Footnote definitions are prose, so subscript still converts there. */
+    const char *footnote_sub = "Note[^1]\n\n[^1]: H~2~O\n";
+    html = apex_markdown_to_html(footnote_sub, strlen(footnote_sub), &opts);
+    assert_contains(html, "<sub>2</sub>", "Subscript still works in a footnote definition");
+    apex_free_string(html);
+
+    /* A stray < in prose must not swallow the rest of the line. */
+    html = apex_markdown_to_html("if a < b then H~2~O", 20, &opts);
+    assert_contains(html, "<sub>2</sub>", "Subscript still works after a stray <");
+    apex_free_string(html);
+
+    /* A home path in prose is not subscript. */
+    html = apex_markdown_to_html("Copy ~/Documents/a.png", 23, &opts);
+    assert_contains(html, "~/Documents/a.png", "Home path in prose stays literal");
+    assert_not_contains(html, "<sub>", "Home path in prose is not subscript");
+    apex_free_string(html);
+
     /* Indented line that is real code (no list marker): still no processing */
     const char *real_indented_code = "Paragraph.\n\n    actual code ~subscript~ here\n\nBack.";
     html = apex_markdown_to_html(real_indented_code, strlen(real_indented_code), &opts);
@@ -3823,6 +4115,19 @@ void test_insert_syntax(void) {
     assert_contains(html, "++code++", "Insert in inline code not processed");
     assert_not_contains(html, "<ins>code</ins>", "Insert in inline code not converted");
     apex_free_string(html);
+
+    /* Test insert inside a markdown image data URI is not processed.
+     * ++ in base64 was becoming <ins>, which broke the JPEG. */
+    {
+        const char *md = "See ++note++ and ![shot](data:image/jpeg;base64,AAAA++23++BB==)";
+        html = apex_markdown_to_html(md, strlen(md), &opts);
+        assert_contains(html, "<ins>note</ins>", "Insert outside an image still converted");
+        assert_contains(html, "AAAA++23++BB==", "Plus pairs in a data URI stay in the URL");
+        assert_not_contains(html, "<ins>23</ins>", "Data URI pluses are not an insert");
+        assert_not_contains(html, "%3Cins", "Data URI pluses are not escaped inserts");
+        assert_not_contains(html, "<mark>", "Base64 padding is not a highlight");
+        apex_free_string(html);
+    }
 
     /* Test insert inside HTML attribute values (base64 data URIs) is not processed */
     {

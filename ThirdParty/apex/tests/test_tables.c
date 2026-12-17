@@ -408,6 +408,36 @@ void test_advanced_tables(void) {
     assert_contains(html, "<table", "Table with : Caption before no blank renders");
     apex_free_string(html);
 
+    /* A cell that contains the text "table:" is not a caption. */
+    {
+        const char *cell_table_colon =
+            "| page | as it appears | fix |\n"
+            "|---|---|---|\n"
+            "| 17 | table: \"Captures a visual image and **identify** visible objects\" | \"identifies\" |\n";
+        html = apex_markdown_to_html(cell_table_colon, strlen(cell_table_colon), &opts);
+        assert_contains(html, "<table", "Cell text table: still renders a table");
+        assert_contains(html, "<td>17</td>", "Cell text table: page cell stays in the row");
+        assert_contains(html, "table:", "Cell text table: phrase stays in the cell");
+        assert_contains(html, "<strong>identify</strong>", "Cell text table: inline markup in that cell still renders");
+        assert_contains(html, "identifies", "Cell text table: following cell stays in the row");
+        assert_not_contains(html, "<figcaption>", "Cell text table: is not turned into a caption");
+        apex_free_string(html);
+    }
+
+    /* Table: at the start of the following line is still a caption. */
+    {
+        const char *real_caption =
+            "| Key | Value |\n"
+            "| --- | --- |\n"
+            "| one | 1 |\n"
+            "\n"
+            "Table: Key value table\n";
+        html = apex_markdown_to_html(real_caption, strlen(real_caption), &opts);
+        assert_contains(html, "<figcaption>Key value table</figcaption>", "Line-start Table: caption still renders");
+        assert_contains(html, "<td>one</td>", "Line-start Table: caption leaves the table row intact");
+        apex_free_string(html);
+    }
+
     /* Test Pandoc-style table caption with : Caption syntax AFTER table */
     const char *pandoc_caption = "| Key | Value |\n| --- | :---: |\n| one |   1   |\n| two |   2   |\n\n: Key value table";
     html = apex_markdown_to_html(pandoc_caption, strlen(pandoc_caption), &opts);
@@ -528,6 +558,32 @@ void test_relaxed_tables(void) {
     html = apex_markdown_to_html(wiki_cells, strlen(wiki_cells), &wiki_opts);
     assert_contains(html, "<table>", "Relaxed table with wiki links in cells still renders");
     apex_free_string(html);
+
+    /* Pipes inside bare URLs are part of the address, not cell separators. */
+    {
+        apex_options unified = apex_options_for_mode(APEX_MODE_UNIFIED);
+        unified.enable_plugins = false;
+        const char *bare_pipes = "http://x.com/a|b\nhttp://x.com/c|d\n";
+        html = apex_markdown_to_html(bare_pipes, strlen(bare_pipes), &unified);
+        assert_contains(html, "href=\"http://x.com/a%7Cb\"", "Pipe in a bare URL stays in the first link");
+        assert_contains(html, ">http://x.com/a|b<", "Bare URL text still shows the pipe");
+        assert_contains(html, "href=\"http://x.com/c%7Cd\"", "Pipe in a bare URL stays in the second link");
+        assert_not_contains(html, "<table", "Two bare URLs with pipes are not a table");
+        apex_free_string(html);
+
+        const char *sentences = "See http://x.com/a|b today\nSee http://x.com/c|d tomorrow\n";
+        html = apex_markdown_to_html(sentences, strlen(sentences), &unified);
+        assert_contains(html, "href=\"http://x.com/a%7Cb\"", "Piped URL in a sentence stays a link");
+        assert_not_contains(html, "<table", "Sentences with piped URLs are not a table");
+        apex_free_string(html);
+
+        const char *real_cells = "http://x.com/a|b | note\nhttp://x.com/c|d | more\n";
+        html = apex_markdown_to_html(real_cells, strlen(real_cells), &unified);
+        assert_contains(html, "<table", "A pipe outside the URL is still a cell separator");
+        assert_contains(html, "href=\"http://x.com/a%7Cb\"", "URL in a real cell stays a link");
+        assert_contains(html, "<td>note</td>", "Text after the cell separator stays a cell");
+        apex_free_string(html);
+    }
 
     /* Test that relaxed tables are disabled by default in GFM mode */
     apex_options gfm_opts = apex_options_for_mode(APEX_MODE_GFM);

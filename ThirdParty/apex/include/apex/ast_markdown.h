@@ -7,7 +7,7 @@
 #ifndef APEX_AST_MARKDOWN_H
 #define APEX_AST_MARKDOWN_H
 
-#include "cmark-gfm.h"
+struct apex_cmark_node;
 
 /* Forward declaration of options struct; full typedef lives in apex.h */
 struct apex_options;
@@ -35,7 +35,7 @@ typedef enum {
  * @return Newly allocated Markdown string or NULL on error.
  *         Caller must free with free().
  */
-char *apex_cmark_to_markdown(cmark_node *document,
+char *apex_cmark_to_markdown(struct apex_cmark_node *document,
                              const struct apex_options *options,
                              apex_markdown_dialect_t dialect);
 

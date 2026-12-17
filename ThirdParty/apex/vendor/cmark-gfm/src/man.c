@@ -1,15 +1,16 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
 
 #include "config.h"
-#include "cmark-gfm.h"
-#include "node.h"
-#include "buffer.h"
-#include "utf8.h"
-#include "render.h"
-#include "syntax_extension.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/node.h"
+#include "apex_cmark/buffer.h"
+#include "apex_cmark/utf8.h"
+#include "apex_cmark/render.h"
+#include "apex_cmark/syntax_extension.h"
 
 #define OUT(s, wrap, escaping) renderer->out(renderer, node, s, wrap, escaping)
 #define LIT(s) renderer->out(renderer, node, s, false, LITERAL)

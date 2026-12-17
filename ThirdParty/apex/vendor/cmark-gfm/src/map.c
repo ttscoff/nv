@@ -1,6 +1,7 @@
-#include "map.h"
-#include "utf8.h"
-#include "parser.h"
+#include "apex_cmark/apex_cmark_prefix.h"
+#include "apex_cmark/map.h"
+#include "apex_cmark/utf8.h"
+#include "apex_cmark/parser.h"
 
 // normalize map label:  collapse internal whitespace to single space,
 // remove leading/trailing whitespace, case fold

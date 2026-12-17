@@ -12,7 +12,7 @@
 #ifndef APEX_FILTERS_AST_H
 #define APEX_FILTERS_AST_H
 
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 #include "apex/apex.h"
 
 /**

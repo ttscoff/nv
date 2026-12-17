@@ -2,6 +2,135 @@
 
 All notable changes to Apex will be documented in this file.
 
+## [1.1.62] - 2026-12-17
+
+### New
+
+- **Year letters** distinguish two works by the same author in the same year, as 1999a and 1999b.
+
+### Improved
+
+- **Numeric ranges** collapse when the style asks, so 1,2,3 becomes 1-3 while a gap stays 1,3.
+- **Author-date bibliographies** are listed alphabetically by author and year. Numeric lists stay in order of first appearance.
+- **Author names** follow the style's initials and et-al settings. A BibTeX date field supplies the year when year is absent.
+
+### Fixed
+
+- **CSL files** now change the citation and the reference list. A numeric style numbers cites in order of first appearance, superscripts them when the layout says so, and numbers the bibliography. A missing or unreadable file stays author-year.
+- **Citation clusters** like [@a; @b] render as one citation, including a prefix and locators, and no longer leave a stray bracket.
+- **CSL JSON** bibliographies load authors, years, titles, and journals.
+
+## [1.1.61] - 2026-12-16
+
+### Fixed
+
+- **Release builds** include the apex_cmark headers. The previous submodule pointer still had those headers at the old paths.
+
+## [1.1.60] - 2026-12-16
+
+### Changed
+
+- **C API** functions that take a cmark node or parser now take `struct apex_cmark_node` and `struct apex_cmark_parser`. Those types belong to Apex's private parser and cannot be mixed with another cmark-gfm.
+
+### Fixed
+
+- **iOS builds** succeed. Plugin install and external syntax highlighters are unavailable on iOS because `system()` is not provided there.
+- **Apps that already embed cmark-gfm** can build Apex in the same process without a conflicting `cmark_node` or duplicate cmark symbols.
+
+## [1.1.59] - 2026-12-01
+
+### Changed
+
+- **Header ids** are capped at 512 characters and cut on a nearby dash, so the slug does not end mid-word.
+
+### Fixed
+
+- **Long headings** keep a closed `id` attribute when the slug is truncated, so the following headings are no longer swallowed into the attribute.
+
+## [1.1.58] - 2026-11-30
+
+### Changed
+
+- **CommonMark, GFM, Kramdown, and Quarto** leave a trailing `[id]` in the heading text unless the flag is turned on.
+- **Bracket text** with a space, such as `[part 2]`, stays in the heading. Hyphens, underscores, colons, and periods are still valid ids.
+
+### New
+
+- **Header ids** can be set with a trailing `[custom-id]` on a heading. This is on by default in MultiMarkdown and unified mode, and `--mmd-header-id` / `--no-mmd-header-id` override it. A document can also set `mmd-header-ids`.
+
+## [1.1.57] - 2026-11-29
+
+### Fixed
+
+- **Tildes and carets** in image and link URLs, raw HTML attributes, autolinks, reference definitions, and bare URLs stay literal, so a path such as iCloud~net~shinyfrog or ~/Pictures/x.png is no longer turned into subscript, underline, or superscript.
+- **Emoji shortcodes** inside a URL stay as typed, including a typo such as :smlie: and the visible text of an autolink. A shortcode in ordinary text or link text still converts.
+- **Bare URLs** that contain a pipe, such as `http://x.com/a|b` on consecutive lines, stay links instead of being split into a table. The address still shows the pipe, and a pipe outside the URL is still a cell break.
+
+## [1.1.56] - 2026-11-27
+
+### New
+
+- **Index syntax** (`(!term)` and `{^...}`) can be turned off with `enableIndices` in the Objective-C and Swift APIs, so code such as `if (!ok)` or `%r{^/(\d+)}` is left alone.
+
+## [1.1.55] - 2026-11-21
+
+### Fixed
+
+- **Table cells** that contain the text `table:` stay in the row, instead of being split off as a caption.
+
+## [1.1.54] - 2026-11-18
+
+### Fixed
+
+- **Style, script, pre, and textarea blocks** are copied through unchanged, so CSS such as `::before` is not turned into a definition list.
+- **Definition lists** turn a footnote marker in a term or definition into a real footnote, and the note stays at the end of the document.
+- **Fenced divs** and other `markdown="1"` regions share the document footnote list, numbered in reading order with notes outside the div.
+
+## [1.1.53] - 2026-11-18
+
+### Fixed
+
+- **Definition terms** turn a link's {:.class} into a class on that link instead of leaving the attribute list as text.
+
+## [1.1.52] - 2026-11-18
+
+### Fixed
+
+- **Definition terms** turn a link's {:.class} into a class on that link instead of leaving the attribute list as text.
+
+## [1.1.51] - 2026-11-08
+
+### Fixed
+
+- **Escaped brackets** such as **\[** and **\]** stay brackets. `\[...\]` is display math only when the inside has a letter, a digit, or an operator.
+
+## [1.1.50] - 2026-11-02
+
+### Fixed
+
+- **Homebrew formula** no longer runs install_name_tool to rewrite a libyaml path the binary already loads as @rpath/libyaml-0.2.dylib.
+- **Image and link destinations** keep ++ and ==, so a base64 data URI is no longer rewritten into an insert or a highlight.
+
+## [1.1.49] - 2026-10-30
+
+## [1.1.48] - 2026-10-30
+
+### Changed
+
+- **Terminal metadata** shows the document's own keys only.
+
+### New
+
+- **Terminal metadata** lists a document's own keys above terminal output.
+
+### Fixed
+
+- **Terminal metadata** stays document-only when metadata sets the mode.
+- **Definition lists** treat a term that is only an inline link, such as `[Name](https://example.com)`, as the term instead of a link reference definition. A blockquote definition and a following plain definition stay in the list.
+- **Terminal definition lists** show the term, definition, links, bold, and blockquotes as terminal text instead of leaking HTML tags.
+- **Liquid tags** are restored in terminal, JSON, TOC, Markdown, man, and RTF output.
+- **Swift package** imports Apex headers from the package module map, so the build no longer needs a separate module-map file.
+
 ## [1.1.47] - 2026-10-20
 
 ### Improved
@@ -3455,6 +3584,21 @@ Based on [cmark-gfm](https://github.com/github/cmark-gfm) by GitHub
 
 Developed for [Marked](https://marked2app.com) by Brett Terpstra
 
+[1.1.62]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.62
+[1.1.61]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.61
+[1.1.60]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.60
+[1.1.59]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.59
+[1.1.58]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.58
+[1.1.57]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.57
+[1.1.56]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.56
+[1.1.55]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.55
+[1.1.54]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.54
+[1.1.53]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.53
+[1.1.52]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.52
+[1.1.51]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.51
+[1.1.50]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.50
+[1.1.49]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.49
+[1.1.48]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.48
 [1.1.47]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.47
 [1.1.46]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.46
 [1.1.45]: https://github.com/ApexMarkdown/apex/releases/tag/v1.1.45

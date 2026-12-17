@@ -7,25 +7,25 @@ include(GNUInstallDirs)
 set(LIBRARY "libcmark-gfm")
 set(STATICLIBRARY "libcmark-gfm_static")
 set(HEADERS
-  cmark-gfm.h
-  cmark-gfm-extension_api.h
-  parser.h
-  buffer.h
-  node.h
-  iterator.h
-  chunk.h
-  references.h
-  footnotes.h
-  map.h
-  utf8.h
-  scanners.h
-  inlines.h
-  houdini.h
-  cmark_ctype.h
-  render.h
-  registry.h
-  syntax_extension.h
-  plugin.h
+  apex_cmark/cmark-gfm.h
+  apex_cmark/cmark-gfm-extension_api.h
+  apex_cmark/parser.h
+  apex_cmark/buffer.h
+  apex_cmark/node.h
+  apex_cmark/iterator.h
+  apex_cmark/chunk.h
+  apex_cmark/references.h
+  apex_cmark/footnotes.h
+  apex_cmark/map.h
+  apex_cmark/utf8.h
+  apex_cmark/scanners.h
+  apex_cmark/inlines.h
+  apex_cmark/houdini.h
+  apex_cmark/cmark_ctype.h
+  apex_cmark/render.h
+  apex_cmark/registry.h
+  apex_cmark/syntax_extension.h
+  apex_cmark/plugin.h
   )
 set(LIBRARY_SOURCES
   cmark.c
@@ -168,8 +168,8 @@ if(CMARK_SHARED OR CMARK_STATIC)
     DESTINATION ${libdir}/pkgconfig)
 
   install(FILES
-    cmark-gfm.h
-    cmark-gfm-extension_api.h
+    apex_cmark/cmark-gfm.h
+    apex_cmark/cmark-gfm-extension_api.h
     ${CMAKE_CURRENT_BINARY_DIR}/cmark-gfm_export.h
     ${CMAKE_CURRENT_BINARY_DIR}/cmark-gfm_version.h
     DESTINATION include

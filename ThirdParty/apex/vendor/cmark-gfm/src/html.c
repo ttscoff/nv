@@ -1,15 +1,16 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
-#include "cmark_ctype.h"
+#include "apex_cmark/cmark_ctype.h"
 #include "config.h"
-#include "cmark-gfm.h"
-#include "houdini.h"
-#include "scanners.h"
-#include "syntax_extension.h"
-#include "html.h"
-#include "render.h"
+#include "apex_cmark/cmark-gfm.h"
+#include "apex_cmark/houdini.h"
+#include "apex_cmark/scanners.h"
+#include "apex_cmark/syntax_extension.h"
+#include "apex_cmark/html.h"
+#include "apex_cmark/render.h"
 
 // Functions to convert cmark_nodes to HTML strings.
 

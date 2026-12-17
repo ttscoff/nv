@@ -7,6 +7,7 @@
  */
 
 #include "syntax_highlight.h"
+#include "../apex_shell.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -41,7 +42,7 @@ bool apex_syntax_highlighter_available(const char *tool) {
     /* Use 'which' to check if the binary exists */
     char cmd[256];
     snprintf(cmd, sizeof(cmd), "which %s >/dev/null 2>&1", binary);
-    return system(cmd) == 0;
+    return apex_run_shell(cmd) == 0;
 }
 
 /**

@@ -47,6 +47,7 @@ typedef struct apex_cli_option_mask {
     bool id_format;
     bool generate_header_ids;
     bool header_anchors;
+    bool mmd_header_ids;
     bool relaxed_tables;
     bool per_cell_alignment;
     bool caption_position;
@@ -148,6 +149,7 @@ static void apex_cli_restore_argv_options(apex_options *opts,
     if (m->id_format) opts->id_format = snap->id_format;
     if (m->generate_header_ids) opts->generate_header_ids = snap->generate_header_ids;
     if (m->header_anchors) opts->header_anchors = snap->header_anchors;
+    if (m->mmd_header_ids) opts->mmd_header_ids = snap->mmd_header_ids;
     if (m->relaxed_tables) opts->relaxed_tables = snap->relaxed_tables;
     if (m->per_cell_alignment) opts->per_cell_alignment = snap->per_cell_alignment;
     if (m->caption_position) opts->caption_position = snap->caption_position;
@@ -1016,6 +1018,7 @@ static void print_usage(const char *program_name) {
     fprintf(stderr, "  -e, --extract-meta-value KEY  Print one metadata value for KEY and exit (uses merged metadata from files, last wins)\n");
     fprintf(stderr, "  --id-format FORMAT      Header ID format: gfm (default), mmd, or kramdown\n");
     fprintf(stderr, "                          (modes auto-set format; use this to override in unified mode)\n");
+    fprintf(stderr, "  --[no-]mmd-header-id    Trailing [id] on a heading is a header id (on in mmd and unified; a space inside the brackets keeps the text)\n");
     fprintf(stderr, "  --[no-]includes        Enable file inclusion (enabled by default in unified mode)\n");
     fprintf(stderr, "  --indices               Enable index processing (mmark, TextIndex, and Leanpub syntax)\n");
     fprintf(stderr, "  --install-plugin ID    Install plugin by id from directory, or by Git URL/GitHub shorthand (user/repo)\n");
@@ -2562,6 +2565,12 @@ int main(int argc, char *argv[]) {
                 fprintf(stderr, "Error: --id-format must be 'gfm', 'mmd', or 'kramdown'\n");
                 return 1;
             }
+        } else if (strcmp(argv[i], "--mmd-header-id") == 0) {
+            cli_opt_mask.mmd_header_ids = true;
+            options.mmd_header_ids = true;
+        } else if (strcmp(argv[i], "--no-mmd-header-id") == 0) {
+            cli_opt_mask.mmd_header_ids = true;
+            options.mmd_header_ids = false;
         } else if (strcmp(argv[i], "--no-ids") == 0) {
             cli_opt_mask.generate_header_ids = true;
             options.generate_header_ids = false;
@@ -4028,6 +4037,7 @@ int main(int argc, char *argv[]) {
      * We'll extract it here and then inject the merged result */
     PROFILE_START(metadata_extract_cli);
     apex_metadata_item *doc_metadata = NULL;
+    apex_metadata_item *terminal_doc_metadata = NULL;
     size_t doc_metadata_end = 0;
 
     if (options.mode == APEX_MODE_MULTIMARKDOWN ||
@@ -4046,6 +4056,17 @@ int main(int argc, char *argv[]) {
             }
             free(doc_copy);
         }
+
+        options.terminal_document_metadata_explicit = true;
+        char *disp_copy = malloc(input_len + 1);
+        if (disp_copy) {
+            memcpy(disp_copy, markdown, input_len);
+            disp_copy[input_len] = '\0';
+            char *disp_ptr = disp_copy;
+            terminal_doc_metadata = apex_extract_metadata_for_mode(&disp_ptr, options.mode);
+            free(disp_copy);
+        }
+        options.terminal_document_metadata = terminal_doc_metadata;
     }
     PROFILE_END(metadata_extract_cli);
 
@@ -4095,6 +4116,16 @@ int main(int argc, char *argv[]) {
         cli_options_snapshot = options;
         apex_apply_metadata_to_options(merged_metadata, &options);
         apex_cli_restore_argv_options(&options, &cli_options_snapshot, &cli_opt_mask);
+    }
+
+    /* A mode key replaces apex_options and drops the document-only terminal
+     * header list. Reattach it when the effective mode still reads front
+     * matter. CommonMark and GFM keep the flag false and print no header. */
+    if (options.mode == APEX_MODE_MULTIMARKDOWN ||
+        options.mode == APEX_MODE_KRAMDOWN ||
+        apex_mode_is_unified_family(options.mode)) {
+        options.terminal_document_metadata_explicit = true;
+        options.terminal_document_metadata = terminal_doc_metadata;
     }
 
     /* Re-apply explicit CLI override for plugins so it wins over metadata. */
@@ -4454,6 +4485,7 @@ int main(int argc, char *argv[]) {
     if (allocated_input_file_path) free(allocated_input_file_path);
     if (file_metadata) apex_free_metadata(file_metadata);
     if (doc_metadata) apex_free_metadata(doc_metadata);
+    if (terminal_doc_metadata) apex_free_metadata(terminal_doc_metadata);
     if (cmdline_metadata) apex_free_metadata(cmdline_metadata);
     if (merged_metadata) apex_free_metadata(merged_metadata);
 

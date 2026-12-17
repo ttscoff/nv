@@ -80,6 +80,11 @@ public struct ApexOptions {
     /// Add data-sourcepos attributes to block elements.
     public var sourcePositions: Bool = false
 
+    /// Index syntax such as `(!term)` and `{^...}`. Unified mode turns it on,
+    /// which rewrites code that merely contains those characters, like
+    /// `if (!ok)` or `%r{^/(\d+)}`. `nil` leaves the mode default unchanged.
+    public var enableIndices: Bool? = nil
+
     /// Output format: "html" (default) or "rtf"
     public var outputFormat: String? = nil
 
@@ -131,6 +136,9 @@ public struct ApexOptions {
         }
         if sourcePositions {
             dict["sourcePositions"] = true
+        }
+        if let enableIndices {
+            dict["enableIndices"] = enableIndices
         }
         if let outputFormat = outputFormat {
             dict["outputFormat"] = outputFormat

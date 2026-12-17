@@ -21,6 +21,109 @@ static bool looks_like_list_marker(const char *p) {
     return false;
 }
 
+/* Just past the closing ')' of a markdown link or image destination.
+ * Quotes hide parentheses. A newline means the destination is unclosed. */
+static const char *markdown_destination_end(const char *after_open_paren) {
+    int depth = 1;
+    bool in_quote = false;
+    char quote = 0;
+    const char *p = after_open_paren;
+
+    if (!p) return NULL;
+    while (*p && *p != '\n' && *p != '\r') {
+        if (in_quote) {
+            if (*p == '\\' && p[1]) {
+                p += 2;
+                continue;
+            }
+            if (*p == quote) in_quote = false;
+            p++;
+            continue;
+        }
+        if (*p == '"' || *p == '\'') {
+            in_quote = true;
+            quote = *p++;
+            continue;
+        }
+        if (*p == '(') {
+            depth++;
+        } else if (*p == ')') {
+            depth--;
+            if (depth == 0) return p + 1;
+        }
+        p++;
+    }
+    return NULL;
+}
+
+/* If text starts an HTML tag (<name or </name) or an autolink, return a
+ * pointer just past its closing '>'. Gives up at a blank line so a stray
+ * '<' in prose does not swallow the rest of the document. */
+static const char *html_tag_end(const char *text) {
+    if (text[0] != '<') return NULL;
+    const char *p = text + 1;
+    if (*p == '/') p++;
+    if (!isalpha((unsigned char)*p)) return NULL;
+
+    char quote = 0;
+    for (; *p; p++) {
+        if (quote) {
+            if (*p == quote) quote = 0;
+        } else if (*p == '"' || *p == '\'') {
+            quote = *p;
+        } else if (*p == '>') {
+            return p + 1;
+        } else if (*p == '\n' && (p[1] == '\n' || (p[1] == '\r' && p[2] == '\n'))) {
+            return NULL;
+        }
+    }
+    return NULL;
+}
+
+/* End of a link reference definition line, not including the line break.
+ * Footnote definitions ([^id]:) are prose and return NULL. */
+static const char *reference_definition_line_end(const char *read) {
+    const char *p = read;
+    int spaces = 0;
+    while (spaces < 3 && *p == ' ') {
+        spaces++;
+        p++;
+    }
+    if (*p != '[' || p[1] == '^' || p[1] == ']') return NULL;
+    const char *q = p + 1;
+    while (*q && *q != ']' && *q != '\n' && *q != '\r') q++;
+    if (*q != ']' || q[1] != ':') return NULL;
+    while (*q && *q != '\n' && *q != '\r') q++;
+    return q;
+}
+
+/* End of a bare URL starting at read, or NULL. Stops at whitespace or '<'. */
+static const char *bare_url_end(const char *read) {
+    static const char *const schemes[] = {
+        "https://", "http://", "ftp://", "file://", "mailto:", NULL
+    };
+    for (int i = 0; schemes[i]; i++) {
+        size_t n = strlen(schemes[i]);
+        if (strncmp(read, schemes[i], n) == 0) {
+            const char *p = read + n;
+            while (*p && *p != ' ' && *p != '\t' && *p != '\n' && *p != '\r' && *p != '<')
+                p++;
+            return p;
+        }
+    }
+    return NULL;
+}
+
+static bool copy_span(char **write, size_t *remaining, const char **read, const char *end) {
+    size_t n = (size_t)(end - *read);
+    if (n > *remaining) return false;
+    memcpy(*write, *read, n);
+    *write += n;
+    *remaining -= n;
+    *read = end;
+    return true;
+}
+
 /** True if we're at the start of a line that is an indented code block (4+ spaces or tab)
  * and not a list line. List lines (nested or continuation) should still get sup/sub. */
 static bool line_is_indented_code_block(const char *read) {
@@ -164,6 +267,29 @@ char *apex_process_sup_sub(const char *text) {
             continue;
         }
 
+        /* Copy link destinations, HTML tags, autolinks, reference definitions,
+         * and bare URLs verbatim. ~ and ^ inside them are not sup/sub. */
+        if (read == text || read[-1] == '\n') {
+            const char *line_end = reference_definition_line_end(read);
+            if (line_end && copy_span(&write, &remaining, &read, line_end))
+                continue;
+        }
+        if (read == text || !isalnum((unsigned char)read[-1])) {
+            const char *url_end = bare_url_end(read);
+            if (url_end && url_end > read && copy_span(&write, &remaining, &read, url_end))
+                continue;
+        }
+        if (*read == ']' && read[1] == '(') {
+            const char *dest_end = markdown_destination_end(read + 2);
+            if (dest_end && copy_span(&write, &remaining, &read, dest_end))
+                continue;
+        }
+        if (*read == '<') {
+            const char *tag_end = html_tag_end(read);
+            if (tag_end && copy_span(&write, &remaining, &read, tag_end))
+                continue;
+        }
+
         /* Check for superscript: ^word (only first word, stops at space, ^, or end) */
         /* Skip if it's part of a footnote reference pattern [^ */
         if (*read == '^' && read[1] != '\0' && read[1] != ' ' && read[1] != '\t' && read[1] != '\n' && read[1] != '^') {
@@ -285,7 +411,8 @@ char *apex_process_sup_sub(const char *text) {
         }
 
         /* Check for tilde-based syntax: ~text~ (underline), ~word (subscript), or ~~text~~ (strikethrough, already skipped) */
-        if (*read == '~' && read[1] != '\0' && read[1] != ' ' && read[1] != '\t' && read[1] != '\n' && read[1] != '~') {
+        /* ~/ is a home path, not subscript or underline. */
+        if (*read == '~' && read[1] != '\0' && read[1] != ' ' && read[1] != '\t' && read[1] != '\n' && read[1] != '~' && read[1] != '/') {
             const char *content_start = read + 1;
             const char *content_end = content_start;
             const char *closing_tilde = NULL;

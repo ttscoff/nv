@@ -1,6 +1,7 @@
+#include "apex_cmark/apex_cmark_prefix.h"
 #include <stdlib.h>
 
-#include "cmark-gfm.h"
+#include "apex_cmark/cmark-gfm.h"
 
 cmark_llist *cmark_llist_append(cmark_mem *mem, cmark_llist *head, void *data) {
   cmark_llist *tmp;
