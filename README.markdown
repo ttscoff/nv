@@ -11,6 +11,7 @@ A collaboration between Brett Terpstra (ttscoff) and David Halter (ElasticThread
 - [Additional Features](#additional-features)
 - [Customization](#customization)
 - [Theming](#theming)
+- [Backlinks and Note Graph](#backlinks-and-note-graph)
 - [Download](#download)
 - [Credits](#credits)
 
@@ -35,6 +36,7 @@ nvALT adds:
 * Customizable HTML and CSS files for the Preview window
     * You can use Javascript in the templates to do a few neat tricks
 * Editor and preview themes, including MultiMarkdown Composer themes and Marked CSS
+* Optional backlinks strip and interactive Note Graph window for `[[wiki links]]`
 
 ## Customization
 
@@ -82,6 +84,34 @@ nvalt://add-theme?path=/Users/me/Desktop/Svelte.theme
 ```
 
 The file is copied into the themes folder and selected. Accepted files are `.theme`, `.plist`, `.json`, and `.css`.
+
+## Backlinks and Note Graph
+
+Backlink tracking is optional and off by default. Turn on **Track Backlinks** in **Settings → Editing** to enable it without restarting. When turned off, nvALT skips indexing and hides the backlinks strip.
+
+Links are matched by exact note title, case-insensitively, using `[[Note Title]]` syntax. Fragment links such as `[[Note Title#section]]` and `[[Note Title#section|label]]` match `Note Title`. Links inside fenced code blocks (`` ``` `` or `~~~`) are ignored.
+
+### Backlinks strip
+
+When **Track Backlinks** is enabled and at least one other note links to the open note, a collapsible **Backlinks** strip appears along the bottom of the note pane. When nothing links to the current note, the strip stays hidden.
+
+Each row lists a linking note's title (with a count when that note links more than once). Clicking a row opens that note and pushes a snapback bookmark so you can jump back. The strip remembers whether it is collapsed and its dragged height.
+
+### Note Graph
+
+Open the graph window from **View → Toggle Note Graph** (`⌃⌘G`). It stays open alongside the main window, keeps the current note at the center, and maps both outgoing wiki links and incoming backlinks outward by hop (up to the 50 closest connected notes).
+
+Click any node or its title to open that note (with snapback) and recenter the graph. Drag nodes to rearrange, drag the background to pan, scroll to zoom (your zoom level carries over as you switch notes), and double-click the background or click **Reset** to fit the graph again.
+
+### Link index
+
+nvALT keeps one property list index per notes library under:
+
+```
+~/Library/Application Support/nvALT/Backlinks
+```
+
+The index is stored outside your notes folder so it is never imported as a note or uploaded to sync services, and updates automatically as notes are edited, added, deleted, or synced.
 
 ## Download
 
