@@ -1,3 +1,23 @@
+nvALT 3.0.59 (144)
+-------------------------
+
+#### CHANGED
+
+- **Backlinks strip** hides completely when a note has no backlinks and lists only linking note titles.
+
+#### NEW
+
+- **Backlinks** under the note lists every note that links here with a wiki link.
+- **Track Backlinks** preference under Editing (off by default) toggles backlink indexing and display without restarting.
+- **Note Graph** window (View > Toggle Note Graph, Ctrl-Cmd-G) displays interconnected notes around the current note, clicking a node opens it and recenters while preserving zoom.
+
+#### FIXED
+
+- **Backlinks** stay correct when a note changes while it is being indexed.
+- **Typing in another note** still indexes the edit you left behind.
+- **Backlinks header** shows the full "Backlinks" label beside a chevron instead of clipping to a single letter.
+- **Opening notes from secondary windows** clears an active search filter even when the main window is not key.
+
 nvALT 3.0.58 (144)
 -------------------------
 
