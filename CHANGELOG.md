@@ -1,3 +1,29 @@
+nvALT 3.1.0 (144)
+-------------------------
+
+#### CHANGED
+
+- **Note preview** renders Markdown with Apex 1.1.62.
+
+#### NEW
+
+- **Heading ids** can be set with a trailing [custom-id], and bracket text that contains a space stays in the heading.
+
+#### IMPROVED
+
+- **Citations** follow a CSL style, letter same-year works, collapse numeric ranges, and render a cluster like [@a; @b] as one citation.
+
+#### FIXED
+
+- **Long headings** keep a closed id, and the slug is cut on a dash so it does not end mid-word.
+- **Preview links** keep tildes, carets, ++, and == in the address, so a path or a data URI is no longer rewritten into subscript, underline, or highlight.
+- **Emoji shortcodes** inside a URL stay as typed. A shortcode in ordinary text or link text still converts.
+- **Bare URLs** that contain a pipe stay one link instead of being split into a table.
+- **Table cells** that contain the text "table:" stay in the row.
+- **Style, script, pre, and textarea** blocks are copied through, so CSS such as ::before is not turned into a definition list.
+- **Escaped brackets** such as \[ and \] stay brackets. Display math still applies when the inside has a letter, a digit, or an operator.
+- **Definition lists** keep a link-only term, turn a link's {:.class} into a class, and keep footnotes on terms and inside fenced divs.
+
 nvALT 3.0.59 (144)
 -------------------------
 
