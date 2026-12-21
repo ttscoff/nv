@@ -80,6 +80,7 @@
 		219588D20961D7F200972B8C /* LinkingEditor.m in Sources */ = {isa = PBXBuildFile; fileRef = 219588D10961D7F200972B8C /* LinkingEditor.m */; };
 		A7E100032F0A000100000001 /* NVTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = A7E100022F0A000100000001 /* NVTheme.m */; };
 		A7E100062F0A000100000001 /* NVThemeManager.m in Sources */ = {isa = PBXBuildFile; fileRef = A7E100052F0A000100000001 /* NVThemeManager.m */; };
+		A7E1000C2F0A000100000001 /* DefaultAppearance.m in Sources */ = {isa = PBXBuildFile; fileRef = A7E1000B2F0A000100000001 /* DefaultAppearance.m */; };
 		A7E100082F0A000100000001 /* Paper.theme in Resources */ = {isa = PBXBuildFile; fileRef = A7E100072F0A000100000001 /* Paper.theme */; };
 		A7E1000A2F0A000100000001 /* Paper.css in Resources */ = {isa = PBXBuildFile; fileRef = A7E100092F0A000100000001 /* Paper.css */; };
 		219739FB0AFE42A10046683E /* PassphraseRetriever.m in Sources */ = {isa = PBXBuildFile; fileRef = 219739FA0AFE42A10046683E /* PassphraseRetriever.m */; };
@@ -465,6 +466,8 @@
 		219588D10961D7F200972B8C /* LinkingEditor.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = LinkingEditor.m; sourceTree = "<group>"; };
 		A7E100012F0A000100000001 /* NVTheme.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NVTheme.h; sourceTree = "<group>"; };
 		A7E100022F0A000100000001 /* NVTheme.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = NVTheme.m; sourceTree = "<group>"; };
+		A7E1000B2F0A000100000001 /* DefaultAppearance.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DefaultAppearance.m; sourceTree = "<group>"; };
+		A7E1000D2F0A000100000001 /* DefaultAppearance.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = DefaultAppearance.h; sourceTree = "<group>"; };
 		A7E100042F0A000100000001 /* NVThemeManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NVThemeManager.h; sourceTree = "<group>"; };
 		A7E100052F0A000100000001 /* NVThemeManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = NVThemeManager.m; sourceTree = "<group>"; };
 		A7E100072F0A000100000001 /* Paper.theme */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = Paper.theme; sourceTree = "<group>"; };
@@ -978,6 +981,8 @@
 				D3EEC9FE106F66C70023D7F8 /* NVPasswordGenerator.m */,
 				A7E100012F0A000100000001 /* NVTheme.h */,
 				A7E100022F0A000100000001 /* NVTheme.m */,
+				A7E1000D2F0A000100000001 /* DefaultAppearance.h */,
+				A7E1000B2F0A000100000001 /* DefaultAppearance.m */,
 				A7E100042F0A000100000001 /* NVThemeManager.h */,
 				A7E100052F0A000100000001 /* NVThemeManager.m */,
 				2191982009D607C600586B15 /* PrefsWindowController.h */,
@@ -1766,6 +1771,7 @@
 				2114C2A80958D24800614E74 /* hmacsha1.c in Sources */,
 				219588D20961D7F200972B8C /* LinkingEditor.m in Sources */,
 				A7E100032F0A000100000001 /* NVTheme.m in Sources */,
+				A7E1000C2F0A000100000001 /* DefaultAppearance.m in Sources */,
 				A7E100062F0A000100000001 /* NVThemeManager.m in Sources */,
 				217D4282096545A000E84749 /* LabelObject.m in Sources */,
 				21A30EA70971D11D0071E9AF /* FastListDataSource.m in Sources */,

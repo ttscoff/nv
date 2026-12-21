@@ -687,7 +687,7 @@ static BOOL NVColorComponents(NSColor *color, CGFloat *red, CGFloat *green, CGFl
 - (NSColor *)nv_searchHighlightBackdrop {
 	NSColor *background = [[[NVThemeManager sharedManager] currentEditorTheme] editorBackgroundColor];
 	if (!background)
-		background = [self backgroundTextColor];
+		background = [(AppController *)[NSApp delegate] backgrndColor];
 	return background;
 }
 
@@ -916,8 +916,9 @@ BOOL ColorsEqualWith8BitChannels(NSColor *c1, NSColor *c2) {
 		/* Not storing the foreground color in each note keeps the database
 		   smaller; black is assumed when drawing text unless overridden. */
 		NSColor *fgColor = [(AppController *)[NSApp delegate] foregrndColor];
-		if (!ColorsEqualWith8BitChannels([NSColor blackColor], fgColor))
-			[attrs setObject:fgColor forKey:NSForegroundColorAttributeName];
+		NSColor *resolved = NVColorResolvedInAppearance(fgColor, [NSApp effectiveAppearance]);
+		if (!ColorsEqualWith8BitChannels([NSColor blackColor], resolved ?: fgColor))
+			[attrs setObject:(resolved ?: fgColor) forKey:NSForegroundColorAttributeName];
 		/* Paragraph style carries tab stops for mono and line height for all fonts. */
 		NSParagraphStyle *pStyle = [self noteBodyParagraphStyle];
 		if (pStyle)

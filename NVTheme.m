@@ -271,6 +271,53 @@ static BOOL NVThemeValueIsPresent(id value) {
 
 @end
 
+static NSDictionary *NVThemeDictionaryByMerging(NSDictionary *base, NSDictionary *overlay) {
+	NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary:base ?: [NSDictionary dictionary]];
+	for (id key in overlay) {
+		id overlayValue = [overlay objectForKey:key];
+		id baseValue = [result objectForKey:key];
+		if ([baseValue isKindOfClass:[NSDictionary class]] && [overlayValue isKindOfClass:[NSDictionary class]])
+			[result setObject:NVThemeDictionaryByMerging(baseValue, overlayValue) forKey:key];
+		else if (overlayValue)
+			[result setObject:overlayValue forKey:key];
+	}
+	return result;
+}
+
+static NSDictionary *NVThemeDictionaryWithoutAppearanceSections(NSDictionary *dictionary) {
+	NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary:dictionary ?: [NSDictionary dictionary]];
+	[result removeObjectForKey:@"light"];
+	[result removeObjectForKey:@"dark"];
+	return result;
+}
+
+BOOL NVSystemAppearanceIsDark(void) {
+	NSAppearance *appearance = [NSApp effectiveAppearance];
+	NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:[NSArray arrayWithObjects:
+		NSAppearanceNameAqua,
+		NSAppearanceNameDarkAqua,
+		NSAppearanceNameAccessibilityHighContrastAqua,
+		NSAppearanceNameAccessibilityHighContrastDarkAqua,
+		nil]];
+	return [match isEqualToString:NSAppearanceNameDarkAqua] ||
+		[match isEqualToString:NSAppearanceNameAccessibilityHighContrastDarkAqua];
+}
+
+BOOL NVFieldEditorContrastIsDark(NSColor *themeWindowBackground) {
+	if (themeWindowBackground)
+		return !NVThemeColorIsLight(themeWindowBackground);
+	return NVSystemAppearanceIsDark();
+}
+
+@interface NVEditorTheme () {
+	BOOL dynamic;
+	NVEditorTheme *lightTheme;
+	NVEditorTheme *darkTheme;
+}
++ (NVEditorTheme *)themeFromDictionary:(NSDictionary *)root filename:(NSString *)filename;
+- (NVEditorTheme *)activeTheme;
+@end
+
 @implementation NVEditorTheme
 
 + (NSDictionary *)dictionaryFromThemeData:(NSData *)data {
@@ -294,9 +341,8 @@ static BOOL NVThemeValueIsPresent(id value) {
 	return nil;
 }
 
-+ (NVEditorTheme *)themeWithData:(NSData *)data filename:(NSString *)filename {
-	NSDictionary *root = [self dictionaryFromThemeData:data];
-	if (!root)
++ (NVEditorTheme *)themeFromDictionary:(NSDictionary *)root filename:(NSString *)filename {
+	if (![root isKindOfClass:[NSDictionary class]])
 		return nil;
 	NVEditorTheme *theme = [[NVEditorTheme alloc] init];
 	theme->filename = [filename copy];
@@ -325,6 +371,8 @@ static BOOL NVThemeValueIsPresent(id value) {
 	}
 	NSMutableDictionary *parsed = [NSMutableDictionary dictionary];
 	for (NSString *key in root) {
+		if ([key isEqualToString:@"light"] || [key isEqualToString:@"dark"])
+			continue;
 		id value = [root objectForKey:key];
 		if (![value isKindOfClass:[NSDictionary class]])
 			continue;
@@ -334,6 +382,30 @@ static BOOL NVThemeValueIsPresent(id value) {
 	}
 	theme->styles = [parsed copy];
 	return [theme autorelease];
+}
+
++ (NVEditorTheme *)themeWithData:(NSData *)data filename:(NSString *)filename {
+	NSDictionary *root = [self dictionaryFromThemeData:data];
+	if (!root)
+		return nil;
+	NSDictionary *base = NVThemeDictionaryWithoutAppearanceSections(root);
+	NVEditorTheme *theme = [self themeFromDictionary:base filename:filename];
+	id light = [root objectForKey:@"light"];
+	id dark = [root objectForKey:@"dark"];
+	BOOL hasLight = [light isKindOfClass:[NSDictionary class]];
+	BOOL hasDark = [dark isKindOfClass:[NSDictionary class]];
+	if (hasLight || hasDark) {
+		theme->dynamic = YES;
+		NSDictionary *lightDictionary = hasLight
+			? NVThemeDictionaryWithoutAppearanceSections(NVThemeDictionaryByMerging(base, light))
+			: base;
+		NSDictionary *darkDictionary = hasDark
+			? NVThemeDictionaryWithoutAppearanceSections(NVThemeDictionaryByMerging(base, dark))
+			: base;
+		theme->lightTheme = [[self themeFromDictionary:lightDictionary filename:filename] retain];
+		theme->darkTheme = [[self themeFromDictionary:darkDictionary filename:filename] retain];
+	}
+	return theme;
 }
 
 - (void)dealloc {
@@ -346,7 +418,23 @@ static BOOL NVThemeValueIsPresent(id value) {
 	[caretColor release];
 	[selectionBackgroundColor release];
 	[styles release];
+	[lightTheme release];
+	[darkTheme release];
 	[super dealloc];
+}
+
+- (BOOL)isDynamic {
+	return dynamic;
+}
+
+- (NVEditorTheme *)themeForDarkAppearance:(BOOL)dark {
+	if (!dynamic)
+		return self;
+	return dark ? darkTheme : lightTheme;
+}
+
+- (NVEditorTheme *)activeTheme {
+	return [self themeForDarkAppearance:NVSystemAppearanceIsDark()];
 }
 
 - (NSString *)name {
@@ -358,10 +446,14 @@ static BOOL NVThemeValueIsPresent(id value) {
 }
 
 - (NVThemeStyle *)styleForKey:(NSString *)key {
+	if (dynamic)
+		return [[self activeTheme] styleForKey:key];
 	return [styles objectForKey:key];
 }
 
 - (NVThemeStyle *)styleForHeadingLevel:(NSUInteger)level {
+	if (dynamic)
+		return [[self activeTheme] styleForHeadingLevel:level];
 	NVThemeStyle *base = [self styleForKey:@"heading"];
 	if (level < 1)
 		return base;
@@ -372,30 +464,44 @@ static BOOL NVThemeValueIsPresent(id value) {
 }
 
 - (NSColor *)windowBackgroundColor {
+	if (dynamic)
+		return [[self activeTheme] windowBackgroundColor];
 	return windowBackgroundColor;
 }
 
 - (NSColor *)windowForegroundColor {
+	if (dynamic)
+		return [[self activeTheme] windowForegroundColor];
 	return windowForegroundColor;
 }
 
 - (NSColor *)editorBackgroundColor {
+	if (dynamic)
+		return [[self activeTheme] editorBackgroundColor];
 	return backgroundColor;
 }
 
 - (NSColor *)editorForegroundColor {
+	if (dynamic)
+		return [[self activeTheme] editorForegroundColor];
 	return foregroundColor;
 }
 
 - (NSColor *)editorCaretColor {
+	if (dynamic)
+		return [[self activeTheme] editorCaretColor];
 	return caretColor;
 }
 
 - (NSColor *)editorSelectionColor {
+	if (dynamic)
+		return [[self activeTheme] editorSelectionColor];
 	return selectionBackgroundColor;
 }
 
 - (CGFloat)editorLineHeight {
+	if (dynamic)
+		return [[self activeTheme] editorLineHeight];
 	return editorLineHeight;
 }
 
@@ -434,22 +540,32 @@ NSColor *NVColorResolvedInAppearance(NSColor *color, NSAppearance *appearance) {
 }
 
 - (NSColor *)listBackgroundColor {
+	if (dynamic)
+		return [[self activeTheme] listBackgroundColor];
 	return [[self styleForKey:@"tableView"] backgroundColor] ?: windowBackgroundColor ?: backgroundColor;
 }
 
 - (NSColor *)listForegroundColor {
+	if (dynamic)
+		return [[self activeTheme] listForegroundColor];
 	return [[self styleForKey:@"tableView"] foregroundColor] ?: windowForegroundColor ?: foregroundColor;
 }
 
 - (NSColor *)listSelectionColor {
+	if (dynamic)
+		return [[self activeTheme] listSelectionColor];
 	return [[self styleForKey:@"tableViewHighlighted"] backgroundColor] ?: selectionBackgroundColor;
 }
 
 - (NSColor *)listInactiveSelectionColor {
+	if (dynamic)
+		return [[self activeTheme] listInactiveSelectionColor];
 	return [[self styleForKey:@"tableViewInactive"] backgroundColor] ?: [self listSelectionColor];
 }
 
 - (NSColor *)listSelectionForegroundColor {
+	if (dynamic)
+		return [[self activeTheme] listSelectionForegroundColor];
 	NSColor *explicit = [[self styleForKey:@"tableViewHighlighted"] foregroundColor];
 	if (explicit)
 		return explicit;
@@ -461,6 +577,8 @@ NSColor *NVColorResolvedInAppearance(NSColor *color, NSAppearance *appearance) {
 }
 
 - (NSColor *)listInactiveSelectionForegroundColor {
+	if (dynamic)
+		return [[self activeTheme] listInactiveSelectionForegroundColor];
 	NSColor *explicit = [[self styleForKey:@"tableViewInactive"] foregroundColor];
 	if (explicit)
 		return explicit;

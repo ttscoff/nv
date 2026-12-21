@@ -48,7 +48,7 @@ Those files are the **Default** preview. A preview theme, below, replaces them f
 
 Themes are chosen in **Settings → Fonts & Colors**. There is a menu for the editor and a menu for the preview, plus **Import…** and **Open Themes Folder**.
 
-**Default** leaves the note editor and the notes list on the current color scheme, and the preview on `template.html` / `custom.css`. Pick a named theme to override that. An editor theme restyles the note editor (background, text, caret, selection, and Markdown syntax colors) and the notes list. List colors come from the theme's `tableView`, `tableViewHighlighted`, and `tableViewInactive` keys, then from the theme's window background and foreground. The note body keeps the `textView` colors when those differ.
+**Default** uses the system text color and text background for the note editor and the notes list, so those follow light and dark mode, and leaves the preview on `template.html` / `custom.css`. Pick a named theme to override that. An editor theme restyles the note editor (background, text, caret, selection, and Markdown syntax colors) and the notes list. List colors come from the theme's `tableView`, `tableViewHighlighted`, and `tableViewInactive` keys, then from the theme's window background and foreground. The note body keeps the `textView` colors when those differ.
 
 Themes are stored in:
 
@@ -62,7 +62,7 @@ Themes are stored in:
 
 Editor themes are MultiMarkdown Composer themes. nvALT reads `.theme` files (JSON), plus `.plist` and `.json` files that use the same keys: `textView` colors, `caretColor`, `selectionBackgroundColor`, list colors (`tableView`, `tableViewHighlighted`, `tableViewInactive`), and syntax styles such as `heading`, `strong`, `emphasis`, `codeBlock`, `codeSpan`, `blockquote`, `markup`, and `linkParens`. A Composer theme can be imported as-is.
 
-With no editor theme, the title bar, the divider, and the scrollbars use the system window color, so they follow light and dark mode. An editor theme's window `backgroundColor` (the color at the top of the theme, outside `textView`) colors that same chrome. The scrollbar knob uses the window `foregroundColor` when that color stays visible against it.
+With no editor theme, the note, the notes list, the title bar, the divider, and the scrollbars follow light and dark mode. An editor theme's window `backgroundColor` (the color at the top of the theme, outside `textView`) colors that same chrome. The scrollbar knob uses the window `foregroundColor` when that color stays visible against it.
 
 ### Preview themes
 

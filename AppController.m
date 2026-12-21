@@ -53,6 +53,7 @@
 #import "SyncSessionController.h"
 #import "MultiplePageView.h"
 #import "NVThemeManager.h"
+#import "DefaultAppearance.h"
 #import "InvocationRecorder.h"
 #import "LinearDividerShader.h"
 #import "SecureTextEntryManager.h"
@@ -182,6 +183,8 @@ static BOOL nvApplyingWindowChrome;
         
         [nc addObserver:self selector:@selector(resetModTimers:) name:@"ModTimersShouldReset" object:nil];
         [nc addObserver:self selector:@selector(themesDidChange:) name:NVThemesDidChangeNotification object:nil];
+        [nc addObserver:self selector:@selector(appearanceDidChange:) name:NSSystemColorsDidChangeNotification object:nil];
+        [[NSDistributedNotificationCenter defaultCenter] addObserver:self selector:@selector(appearanceDidChange:) name:@"AppleInterfaceThemeChangedNotification" object:nil];
         [nc addObserver:self selector:@selector(releaseTagEditor:) name:@"TagEditorShouldRelease" object:nil];
         // Setup URL Handling
         NSAppleEventManager *appleEventManager = [NSAppleEventManager sharedAppleEventManager];
@@ -639,6 +642,21 @@ terminateApp:
 		[textView setTypingAttributes:[[GlobalPrefs defaultPrefs] noteBodyAttributes]];
 	if (previewController)
 		[previewController themesDidChange:note];
+}
+
+- (void)appearanceDidChange:(NSNotification *)note {
+	[[GlobalPrefs defaultPrefs] invalidateNoteBodyParagraphStyle];
+	[self updateColorScheme];
+	if (notationController)
+		[notationController restyleAllNotes];
+	/* Repaint the open editor in place. Replacing the note body would drop
+	   in-progress input-method composition and lay the whole note out again.
+	   updateTextColors uses the existing Default paint path, including the
+	   long-note path when Markdown highlighting is skipped. */
+	if (textView) {
+		[textView setTypingAttributes:[[GlobalPrefs defaultPrefs] noteBodyAttributes]];
+		[textView updateTextColors];
+	}
 }
 
 - (void)handleGetURLEvent:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
@@ -2655,6 +2673,7 @@ static NSURL *NVHTTPURLFromImportString(NSString *entered) {
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter]removeObserver:self];
+    [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
     [fsMenuItem release];
     [mainView release];
     [dualFieldView release];
@@ -3474,16 +3493,12 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
             else
                 rowColor = [listTheme listForegroundColor] ?: foregrndColor;
         } else if (rowIsSelected) {
-            if (rowIsFocused) {//([notesTableView rowHeight]>30.0)||
+            if (rowIsFocused) {
                 [aCell setTextColor:[NSColor whiteColor]];
-                return;
-            } else if (![notesTableView usesLightRowBackground]) {
-                [aCell setTextColor:[NSColor whiteColor]];
-                return;
-            } else if ([[foregrndColor colorUsingColorSpaceName:NSCalibratedWhiteColorSpace] whiteComponent]>0.5) {
-                [aCell setTextColor:[NSColor colorWithCalibratedWhite:0.2 alpha:1.0]];
                 return;
             }
+            [aCell setTextColor:NVUnfocusedSelectionTextColor([notesTableView backgroundColor])];
+            return;
         }
         if (!rowColor)
             rowColor = foregrndColor;
@@ -3937,7 +3952,32 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
     [notesScrollView nv_updateScrollerChrome];
 }
 
+- (void)reloadSavedColorSchemeCache {
+    /* Named-theme getters return these ivars. Clear them so the Color Scheme
+       loaders run again. Saved Color Scheme defaults are left in place. */
+    if (foregrndColor) {
+        [foregrndColor release];
+        foregrndColor = nil;
+    }
+    if (backgrndColor) {
+        [backgrndColor release];
+        backgrndColor = nil;
+    }
+    (void)[self foregrndColor];
+    (void)[self backgrndColor];
+}
+
 - (void)updateColorScheme{
+    /* Paint paths below still read the cached ivars. Default has no editor
+       theme, so refresh those caches from the appearance-aware getters.
+       A named theme must reload the saved Color Scheme first: Default may
+       have stored the system colors in those same ivars. */
+    if ([[NVThemeManager sharedManager] currentEditorTheme]) {
+        [self reloadSavedColorSchemeCache];
+    } else {
+        [self setForegrndColor:[self foregrndColor]];
+        [self setBackgrndColor:[self backgrndColor]];
+    }
     if (!IsLionOrLater) {        
         [window setBackgroundColor:backgrndColor];
         [dualFieldView setBackgroundColor:backgrndColor];
@@ -4010,7 +4050,9 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
         foregrndColor = [inColor retain];
     }
     
-    - (NSColor *)backgrndColor{
+    - (NSColor *)backgrndColor {
+        if (![[NVThemeManager sharedManager] currentEditorTheme])
+            return NVAppearanceTextBackgroundColor([NSApp effectiveAppearance]);
         if (!backgrndColor) {
             NSColor *theColor;
             if (!userScheme) {
@@ -4018,53 +4060,48 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
             }
             if (userScheme==0) {
                 theColor = [NSColor colorWithCalibratedRed:1.0f green:1.0f blue:1.0f alpha:1.0f];
-            }else if (userScheme==1) {
+            } else if (userScheme==1) {
                 theColor = [NSColor colorWithCalibratedRed:0.874f green:0.874f blue:0.874f alpha:1.0f];
-            }else if (userScheme==2) {
+            } else if (userScheme==2) {
                 NSData *theData = [[NSUserDefaults standardUserDefaults] dataForKey:@"BackgroundTextColor"];
-                if (theData){
+                if (theData) {
                     theColor = (NSColor *)[NSUnarchiver unarchiveObjectWithData:theData];
-                }else {
+                } else {
                     theColor = [prefsController backgroundTextColor];
                 }
-                
-            }else{
-                theColor =  [NSColor whiteColor];
+            } else {
+                theColor = [NSColor whiteColor];
             }
             [self setBackgrndColor:theColor];
-            
             return theColor;
-        }else {
-            return backgrndColor;
         }
-        
+        return backgrndColor;
     }
     
-    - (NSColor *)foregrndColor{
+    - (NSColor *)foregrndColor {
+        if (![[NVThemeManager sharedManager] currentEditorTheme])
+            return NVAppearanceTextColor([NSApp effectiveAppearance]);
         if (!foregrndColor) {
             NSColor *theColor = [NSColor blackColor];
             if (!userScheme) {
                 userScheme = [[NSUserDefaults standardUserDefaults] integerForKey:@"ColorScheme"];
-            }            
+            }
             if (userScheme==0) {
                 theColor = [NSColor colorWithCalibratedRed:0.0f green:0.0f blue:0.0f alpha:1.0f];
-            }else if (userScheme==1) {
+            } else if (userScheme==1) {
                 theColor = [NSColor colorWithCalibratedRed:0.142f green:0.142f blue:0.142f alpha:1.0f];
-            }else if (userScheme==2) {
-                
+            } else if (userScheme==2) {
                 NSData *theData = [[NSUserDefaults standardUserDefaults] dataForKey:@"ForegroundTextColor"];
-                if (theData){
+                if (theData) {
                     theColor = (NSColor *)[NSUnarchiver unarchiveObjectWithData:theData];
-                }else {
+                } else {
                     theColor = [prefsController foregroundTextColor];
                 }
             }
             [self setForegrndColor:theColor];
             return theColor;
-        }else {
-            return foregrndColor;
         }
-        
+        return foregrndColor;
     }
     
 #pragma mark control/opt key hold down to pop word count/preview window

@@ -79,6 +79,9 @@ enum {
 - (NSColor *)listInactiveSelectionColor;
 - (NSColor *)listSelectionForegroundColor;
 - (NSColor *)listInactiveSelectionForegroundColor;
+- (BOOL)isDynamic;
+/* Resolved theme for one appearance. A static theme returns itself. */
+- (NVEditorTheme *)themeForDarkAppearance:(BOOL)dark;
 
 @end
 
@@ -86,3 +89,6 @@ BOOL NVThemeColorIsLight(NSColor *color);
 NSColor *NVReadableTextColor(NSColor *preferred, NSColor *background);
 NSColor *NVColorResolvedInAppearance(NSColor *color, NSAppearance *appearance);
 NSColor *NVWindowChromeColor(void);
+BOOL NVSystemAppearanceIsDark(void);
+/* A theme window background decides field contrast. With none, the system appearance decides. */
+BOOL NVFieldEditorContrastIsDark(NSColor *themeWindowBackground);

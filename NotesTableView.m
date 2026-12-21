@@ -58,13 +58,6 @@
 
 static void _CopyItemWithSelectorFromMenu(NSMenu *destMenu, NSMenu *sourceMenu, SEL aSel, id target, NSInteger tag);
 
-static BOOL NVAppearanceIsDark(NSAppearance *appearance) {
-	if (!appearance)
-		return NO;
-	NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
-	return [match isEqualToString:NSAppearanceNameDarkAqua];
-}
-
 @implementation NotesTableView
 
 //there's something wrong with this initialization under panther, I think
@@ -1142,9 +1135,7 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 		attrs = [[NSMutableDictionary alloc] init];
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
 	NSColor *windowBG = [theme windowBackgroundColor];
-	BOOL dark = NVAppearanceIsDark([[self window] appearance]);
-	if (windowBG && !NVThemeColorIsLight(windowBG))
-		dark = YES;
+	BOOL dark = NVFieldEditorContrastIsDark(windowBG);
 	NSColor *textColor = [NSColor blackColor];
 	if (dark) {
 		NSColor *windowFG = [theme windowForegroundColor];
@@ -1240,12 +1231,10 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 	if (applying || ![editor isKindOfClass:[NSTextView class]])
 		return;
 	applying = YES;
-	/* The theme window, not system light/dark, decides this field. Highlighted tag text was forced black, which is the color in the field. */
+	/* A theme window background decides this field. Default follows the system appearance, not a window appearance applyWindowChrome may not have updated yet. */
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
 	NSColor *windowBG = [theme windowBackgroundColor];
-	BOOL dark = NVAppearanceIsDark([[self window] appearance]);
-	if (windowBG && !NVThemeColorIsLight(windowBG))
-		dark = YES;
+	BOOL dark = NVFieldEditorContrastIsDark(windowBG);
 	NSColor *textColor = [NSColor blackColor];
 	if (dark) {
 		NSColor *windowFG = [theme windowForegroundColor];

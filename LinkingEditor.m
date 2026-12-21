@@ -1774,7 +1774,7 @@ static NSColor *NVBlendColors(NSColor *first, NSColor *second, CGFloat fraction,
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
 	NSColor *color = theme ? [theme editorForegroundColor] : nil;
 	if (!color)
-		color = [prefsController foregroundTextColor] ?: [(AppController *)[NSApp delegate] foregrndColor];
+		color = [(AppController *)[NSApp delegate] foregrndColor];
 	return color ?: [NSColor textColor];
 }
 
@@ -1884,6 +1884,8 @@ static NSColor *NVBlendColors(NSColor *first, NSColor *second, CGFloat fraction,
 		[layout removeTemporaryAttribute:NVSearchHighlightAttributeName forCharacterRange:limit];
 	}
 	if (![self markdownCompletionsEnabled] || !layout || !fullRange.length || !prefsController) {
+		if (fullRange.length)
+			[self applyPlainForegroundColorInRange:fullRange];
 		[self highlightWritingGremlins];
 		[self reapplySearchHighlights];
 		[self nv_reapplyCompletionColors];
@@ -1891,7 +1893,7 @@ static NSColor *NVBlendColors(NSColor *first, NSColor *second, CGFloat fraction,
 		return;
 	}
 
-	NSColor *foreground = [prefsController foregroundTextColor] ?: [NSColor textColor];
+	NSColor *foreground = [(AppController *)[NSApp delegate] foregrndColor] ?: [NSColor textColor];
 	NSColor *background = [self backgroundColor] ?: [NSColor textBackgroundColor];
 	NSColor *marker = NVBlendColors(foreground, background, 0.55, [NSColor secondaryLabelColor]);
 	NSColor *heading = NVBlendColors([NSColor systemBlueColor], foreground, 0.2, [NSColor systemBlueColor]);
