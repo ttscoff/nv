@@ -1,3 +1,27 @@
+nvALT 3.1.1 (144)
+-------------------------
+
+#### CHANGED
+
+- **Default** uses the system text color and background for the note editor and notes list, so they follow light and dark mode.
+- Switching macOS between **light and dark** refreshes the open window without a relaunch.
+- While **Default** is selected, choosing a **Color Scheme** no longer changes the note or the list. A named editor theme still supplies its own colors.
+- A theme that defines only **light** or **dark** uses the top-level settings for the other appearance. A theme without those sections keeps one set of colors.
+
+#### NEW
+
+- An **editor theme** can define light and dark sections, and the theme follows the macOS appearance.
+- Top-level settings in a **dynamic theme** are shared defaults, and the section for the active appearance overrides them.
+- The **Paper** editor theme has a dark mode with a warm dark background and light text, and it follows the macOS appearance.
+- The **Paper** preview stylesheet uses dark colors in Dark Mode through a prefers-color-scheme media query.
+
+#### FIXED
+
+- A **selected note** stays readable in both appearances, including an unfocused row and renaming a title in Dark Mode.
+- **Renaming a note** in Dark Mode no longer draws the title twice.
+- **Tag editing** keeps readable text and background in light and dark mode, including when the appearance changes while a tag field is open.
+- The **multi-note tag panel** follows the appearance of the main window.
+
 nvALT 3.1.0 (144)
 -------------------------
 
