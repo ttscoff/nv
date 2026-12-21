@@ -255,6 +255,13 @@ NSAttributedString *AttributedStringForSelection(NSAttributedString *str, BOOL w
 		[cloneStr addAttributes:[NSDictionary dictionaryWithObjectsAndKeys:[self font], NSFontAttributeName, textColor, 
 								 NSForegroundColorAttributeName, nil] range:NSMakeRange(0, [cloneStr length])];
 		[cloneStr addAttributes:LineTruncAttributesForTitle() range:NSMakeRange(0, [titleOfNote(noteObject) length])];
+		if (![tv lastEventActivatedTagEdit]) {
+			/* The field editor draws the title. Drawing it here too shows the title twice,
+			   which is visible when the field editor does not paint an opaque background. */
+			NSUInteger titleLength = MIN([titleOfNote(noteObject) length], [cloneStr length]);
+			if (titleLength)
+				[cloneStr addAttribute:NSForegroundColorAttributeName value:[NSColor clearColor] range:NSMakeRange(0, titleLength)];
+		}
 		
 		[cloneStr drawWithRect:NSInsetRect([self titleRectForBounds:cellFrame], 2., 0.) options: NSStringDrawingTruncatesLastVisibleLine | NSStringDrawingUsesLineFragmentOrigin];
 		[cloneStr release];

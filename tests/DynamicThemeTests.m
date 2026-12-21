@@ -223,6 +223,50 @@ int main(void) {
 	expectMissing(typingContrast, @"[window appearance]",
 		"list field typing contrast does not read a stale window appearance");
 
+	NSString *tagSource = sourceNamed(@"TagEditingManager.m");
+	NSString *tagChrome = methodBody(tagSource, @"static void NVApplyTagFieldChrome(NSTokenField *field");
+	expectContains(tagChrome, @"NVFieldEditorContrastIsDark",
+		"tag field chrome uses the same contrast rule as the list field editor");
+	expectMissing(tagChrome, @"[window appearance]",
+		"tag field chrome does not read a stale window appearance");
+	expectContains(tagChrome, @"[NSColor blackColor]",
+		"tag field chrome restores light-mode text");
+	expectContains(tagChrome, @"textBackgroundColor",
+		"tag field chrome restores a readable field background");
+	NSString *tokenContrast = methodBody(tagSource, @"static void NVContrastTokenEditor(NSTokenField *field)");
+	expectMissing(tokenContrast, @"!NVThemeColorIsLight(textColor)",
+		"tag field editor contrast also restores dark text on a light field");
+	expectContains(sourceNamed(@"TagEditingManager.h"), @"refreshChrome",
+		"tag editing can reapply chrome after an appearance change");
+	expectContains(colorScheme, @"refreshChrome",
+		"color scheme refresh reapplies open tag-field chrome");
+	expectContains(tagSource, @"NVApplyTagPanelAppearance(tagPanel)",
+		"the multi-note tag panel updates its appearance on refresh");
+
+	NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+	id previousPreview = [[defaults objectForKey:@"NVPreviewThemeFilename"] retain];
+	NSString *previewName = @"NVDynamicThemeTest.css";
+	NSString *previewDirectory = [[NVThemeManager sharedManager] themesDirectory];
+	[[NSFileManager defaultManager] createDirectoryAtPath:previewDirectory withIntermediateDirectories:YES attributes:nil error:NULL];
+	NSString *previewPath = [previewDirectory stringByAppendingPathComponent:previewName];
+	NSString *previewCSS = @"body { background: #fbfaf7; color: #2c2825; }\n"
+		"@media (prefers-color-scheme: dark) {\n"
+		"  body { background: #031d44; color: #dab785; }\n"
+		"}\n";
+	[previewCSS writeToFile:previewPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+	[[NVThemeManager sharedManager] setPreviewThemeFilename:previewName];
+	NSString *document = [PreviewController themedHTMLDocumentForTitle:@"Preview" contentHTML:@"<p>Hello</p>"];
+	expectTrue([document rangeOfString:@"@media (prefers-color-scheme: dark)"].location != NSNotFound,
+		"preview document keeps the dark-mode media query");
+	expectTrue([document rangeOfString:@"background: #031d44"].location != NSNotFound,
+		"preview document keeps the dark colors");
+	expectTrue([document rangeOfString:@"background: #fbfaf7"].location != NSNotFound,
+		"preview document keeps the light colors");
+	[[NSFileManager defaultManager] removeItemAtPath:previewPath error:NULL];
+	[[NVThemeManager sharedManager] setPreviewThemeFilename:previousPreview ?: @""];
+	[previousPreview release];
+	(void)defaults;
+
 	if (!gFailures)
 		printf("test-ok\n");
 	[pool drain];

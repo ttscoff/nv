@@ -1266,6 +1266,10 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 	applying = NO;
 }
 
+- (void)nv_refreshTagFieldChrome {
+	[nvTokenController refreshChrome];
+}
+
 - (NSInteger)nv_tagEditingRow {
 	return nvTokenField ? nvTokenRow : -1;
 }

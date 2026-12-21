@@ -35,6 +35,7 @@
 }
 
 - (void)attachToField:(NSTokenField *)aField;
+- (void)refreshChrome;
 - (void)showTitles:(NSArray *)titles partialTitles:(NSArray *)partialTitles;
 - (void)endEditing;
 - (void)cancelEditing;
@@ -58,5 +59,6 @@
 - (void)commitTokens:(id)sender;
 - (NSTokenField *)tagField;
 - (BOOL)isMultitagging;
+- (void)refreshChrome;
 
 @end

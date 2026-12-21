@@ -124,7 +124,7 @@ static void NVDimPartialTagTokens(NSTokenField *field) {
 static void NVContrastTokenEditor(NSTokenField *field) {
 	NSTextView *editor = (NSTextView *)[field currentEditor];
 	NSColor *textColor = [field textColor];
-	if (!textColor || !NVThemeColorIsLight(textColor) || ![editor isKindOfClass:[NSTextView class]])
+	if (!textColor || ![editor isKindOfClass:[NSTextView class]])
 		return;
 	[editor setTextColor:textColor];
 	[editor setInsertionPointColor:textColor];
@@ -138,19 +138,21 @@ static void NVContrastTokenEditor(NSTokenField *field) {
 	if (!selected)
 		selected = [[NSMutableDictionary alloc] init];
 	[selected setObject:textColor forKey:NSForegroundColorAttributeName];
-	[selected setObject:[NSColor colorWithCalibratedWhite:1.0 alpha:0.22] forKey:NSBackgroundColorAttributeName];
+	if (NVThemeColorIsLight(textColor))
+		[selected setObject:[NSColor colorWithCalibratedWhite:1.0 alpha:0.22] forKey:NSBackgroundColorAttributeName];
+	else
+		[selected setObject:[NSColor selectedTextBackgroundColor] forKey:NSBackgroundColorAttributeName];
 	[editor setSelectedTextAttributes:selected];
 	[selected release];
 }
 
-static void NVApplyTagFieldChrome(NSTokenField *field, NSWindow *window) {
+static void NVApplyTagFieldChrome(NSTokenField *field) {
+	if (!field)
+		return;
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
 	NSColor *windowBG = [theme windowBackgroundColor];
-	NSAppearance *appearance = [window appearance] ?: [window effectiveAppearance];
-	NSAppearanceName match = [appearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
-	BOOL dark = [match isEqualToString:NSAppearanceNameDarkAqua];
-	if (windowBG && !NVThemeColorIsLight(windowBG))
-		dark = YES;
+	BOOL dark = NVFieldEditorContrastIsDark(windowBG);
+	NSAppearance *appearance = [NSAppearance appearanceNamed:(dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
 	[field setDrawsBackground:YES];
 	[field setBezeled:YES];
 	if (dark) {
@@ -158,7 +160,19 @@ static void NVApplyTagFieldChrome(NSTokenField *field, NSWindow *window) {
 		[field setTextColor:(fg && NVThemeColorIsLight(fg)) ? fg : [NSColor whiteColor]];
 		NSColor *bg = NVColorResolvedInAppearance([NSColor textBackgroundColor], appearance);
 		[field setBackgroundColor:bg ?: [NSColor colorWithCalibratedWhite:0.16 alpha:1.0]];
+	} else {
+		[field setTextColor:[NSColor blackColor]];
+		NSColor *bg = NVColorResolvedInAppearance([NSColor textBackgroundColor], appearance);
+		[field setBackgroundColor:bg ?: [NSColor whiteColor]];
 	}
+	NVContrastTokenEditor(field);
+}
+
+static void NVApplyTagPanelAppearance(NSWindow *panel) {
+	if (!panel)
+		return;
+	NSWindow *themeWindow = [NSApp mainWindow];
+	[panel setAppearance:[themeWindow appearance]];
 }
 
 static NSString *NVKeyForTag(NSString *title) {
@@ -264,7 +278,11 @@ static void NVAddTagTitle(NSString *title, NoteObject *note) {
 	[field setTokenizingCharacterSet:[NSCharacterSet labelSeparatorCharacterSet]];
 	[field setCompletionDelay:0.15];
 	[field setTokenStyle:NSTokenStyleRounded];
-	NVApplyTagFieldChrome(field, [field window] ?: [NSApp mainWindow]);
+	NVApplyTagFieldChrome(field);
+}
+
+- (void)refreshChrome {
+	NVApplyTagFieldChrome(field);
 }
 
 - (void)showTitles:(NSArray *)titles partialTitles:(NSArray *)partialTitles {
@@ -624,9 +642,7 @@ static void NVAddTagTitle(NSString *title, NoteObject *note) {
 		} else {
 			isHappening = YES;
 			targetNotes = [notes copy];
-			NSWindow *themeWindow = [NSApp mainWindow];
-			if ([themeWindow appearance])
-				[tagPanel setAppearance:[themeWindow appearance]];
+			NVApplyTagPanelAppearance(tagPanel);
 			NSView *nibField = tagField;
 			NSTokenField *tokens = [[NSTokenField alloc] initWithFrame:[nibField frame]];
 			[tokens setAutoresizingMask:[nibField autoresizingMask]];
@@ -716,6 +732,13 @@ static void NVAddTagTitle(NSString *title, NoteObject *note) {
 
 - (BOOL)isMultitagging {
 	return isHappening;
+}
+
+- (void)refreshChrome {
+	if (!isHappening)
+		return;
+	NVApplyTagPanelAppearance(tagPanel);
+	[tokenController refreshChrome];
 }
 
 @end

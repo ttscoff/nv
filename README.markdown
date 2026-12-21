@@ -62,11 +62,59 @@ Themes are stored in:
 
 Editor themes are MultiMarkdown Composer themes. nvALT reads `.theme` files (JSON), plus `.plist` and `.json` files that use the same keys: `textView` colors, `caretColor`, `selectionBackgroundColor`, list colors (`tableView`, `tableViewHighlighted`, `tableViewInactive`), and syntax styles such as `heading`, `strong`, `emphasis`, `codeBlock`, `codeSpan`, `blockquote`, `markup`, and `linkParens`. A Composer theme can be imported as-is.
 
+An editor theme can include optional `light` and `dark` dictionaries. Each dictionary uses the same keys as the theme itself. A theme that includes either dictionary follows the system appearance and switches when macOS changes between light and dark mode.
+
+The settings at the top level are shared defaults. The `light` or `dark` section for the current appearance overrides them. Inside a style, the section overrides only the properties it sets, so a top-level `heading` that is bold stays bold when the dark section changes only its color. If a theme includes only one of the two sections, the other appearance uses the top-level settings. A theme without `light` or `dark` keeps the same colors in both appearances.
+
+Older versions of nvALT read only the top level and ignore `light` and `dark`, so put the colors you want those versions to show at the top level.
+
+```json
+{
+    "backgroundColor": "#c3d5cc",
+    "foregroundColor": "#233043",
+    "textView": {
+        "backgroundColor": "#f6f2ec",
+        "foregroundColor": "#233043"
+    },
+    "heading": {
+        "bold": 1,
+        "foregroundColor": "#80412d"
+    },
+    "dark": {
+        "backgroundColor": "#04395e",
+        "foregroundColor": "#dab785",
+        "textView": {
+            "backgroundColor": "#031d44",
+            "foregroundColor": "#dab785"
+        },
+        "heading": {
+            "foregroundColor": "#d5896f"
+        }
+    }
+}
+```
+
 With no editor theme, the note, the notes list, the title bar, the divider, and the scrollbars follow light and dark mode. An editor theme's window `backgroundColor` (the color at the top of the theme, outside `textView`) colors that same chrome. The scrollbar knob uses the window `foregroundColor` when that color stays visible against it.
 
 ### Preview themes
 
 Preview themes are CSS files (`.css`). The note is wrapped in `<div id="wrapper">`, so a Marked theme can be dropped in and used directly. Style `#wrapper` and the elements inside it.
+
+A preview stylesheet can change colors in dark mode with `@media (prefers-color-scheme: dark)`. The rules outside that block are the light colors. The preview follows the system appearance. A stylesheet without the media query stays the same in both appearances.
+
+```css
+body {
+	background: #fbfaf7;
+	color: #2c2825;
+}
+
+@media (prefers-color-scheme: dark) {
+	body {
+		background: #031d44;
+		color: #dab785;
+	}
+}
+```
 
 ### Adding a theme from a link
 

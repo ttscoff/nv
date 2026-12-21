@@ -77,5 +77,70 @@
     "highlight" : {
         "backgroundColor" : "#ffff00",
         "foregroundColor" : "#000000"
+    },
+
+    "dark" : {
+        "backgroundColor" : "#24211e",
+        "foregroundColor" : "#e8e0d4",
+        "caretColor" : "#e09a86",
+        "selectionBackgroundColor" : "#8a6a3e88",
+
+        "textView" : {
+            "backgroundColor" : "#1c1a18",
+            "foregroundColor" : "#e8e0d4",
+            "caretColor" : "#e09a86"
+        },
+
+        "strong" : {
+            "foregroundColor" : "#f3ece2"
+        },
+        "emphasis" : {
+            "foregroundColor" : "#d8cfc3"
+        },
+        "blockquote" : {
+            "backgroundColor" : "#282420",
+            "foregroundColor" : "#b7aea2"
+        },
+        "codeBlock" : {
+            "backgroundColor" : "#2b2723",
+            "foregroundColor" : "#e0a097"
+        },
+        "codeSpan" : {
+            "backgroundColor" : "#2b2723",
+            "foregroundColor" : "#e0a097"
+        },
+        "heading" : {
+            "foregroundColor" : "#e09a86"
+        },
+        "heading1" : {
+            "foregroundColor" : "#e09a86"
+        },
+        "heading2" : {
+            "foregroundColor" : "#e09a86"
+        },
+        "heading3" : {
+            "foregroundColor" : "#d58b72"
+        },
+        "markup" : {
+            "foregroundColor" : "#9a8f82"
+        },
+        "linkParens" : {
+            "foregroundColor" : "#78b4c8",
+            "markupForegroundColor" : "#9a8f82"
+        },
+        "footnote" : {
+            "foregroundColor" : "#78b4c8"
+        },
+        "criticDeletion" : {
+            "foregroundColor" : "#e09a86"
+        },
+        "metadata" : {
+            "backgroundColor" : "#282420",
+            "foregroundColor" : "#b7aea2"
+        },
+        "frontMatter" : {
+            "backgroundColor" : "#282420",
+            "foregroundColor" : "#b7aea2"
+        }
     }
 }

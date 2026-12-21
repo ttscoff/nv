@@ -106,6 +106,7 @@ typedef struct _ViewLocationContext {
 - (BOOL)needsGridLines;
 - (void)updateGrid;
 - (void)nv_contrastFieldEditor:(NSTextView *)editor;
+- (void)nv_refreshTagFieldChrome;
 - (NSInteger)nv_tagEditingRow;
 
 @end

@@ -3998,7 +3998,8 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
     [textScrollView nv_updateScrollerChrome];
     [self updateWordCounterChrome];
     [self refreshListEditorDivider];
-    
+    [notesTableView nv_refreshTagFieldChrome];
+    [tagEditor refreshChrome];
 }
 
 - (void)updateWordCounterChrome {

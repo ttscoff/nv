@@ -100,3 +100,48 @@ body {
 	border-top: 1px solid #e0d5c5;
 	margin: 2em 0;
 }
+
+@media (prefers-color-scheme: dark) {
+	body {
+		background: #24211e;
+		color: #e8e0d4;
+	}
+
+	#wrapper {
+		background: #1c1a18;
+		color: #e8e0d4;
+	}
+
+	#wrapper h1,
+	#wrapper h2,
+	#wrapper h3,
+	#wrapper h4,
+	#wrapper h5,
+	#wrapper h6 {
+		color: #e09a86;
+	}
+
+	#wrapper a {
+		color: #78b4c8;
+	}
+
+	#wrapper blockquote {
+		border-left-color: #4a433b;
+		color: #b7aea2;
+	}
+
+	#wrapper code,
+	#wrapper pre {
+		background: #2b2723;
+		color: #e0a097;
+	}
+
+	#wrapper th,
+	#wrapper td {
+		border-color: #4a433b;
+	}
+
+	#wrapper hr {
+		border-top-color: #4a433b;
+	}
+}
