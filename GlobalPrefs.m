@@ -37,6 +37,7 @@
 #import "NVThemeManager.h"
 #import "NoteLineHeight.h"
 #import "NVTheme.h"
+#import "DefaultAppearance.h"
 
 #define SEND_CALLBACKS() sendCallbacksForGlobalPrefs(self, _cmd, sender)
 
@@ -173,7 +174,7 @@ static void sendCallbacksForGlobalPrefs(GlobalPrefs* self, SEL selector, id orig
 			[NSNumber numberWithBool:NO], StatusBarItem, 
 			[NSNumber numberWithBool:NO], KeepsMaxTextWidth,
 			[NSNumber numberWithFloat:660.0], NoteBodyMaxWidth,
-			[NSNumber numberWithInt:2], ColorScheme,
+			[NSNumber numberWithInt:0], ColorScheme,
             [NSNumber numberWithBool:YES],ShowDockIcon,
 			[NSNumber numberWithBool:NO], RTLKey,
             [NSNumber numberWithBool:YES], ShowWordCount,
@@ -206,6 +207,7 @@ static void sendCallbacksForGlobalPrefs(GlobalPrefs* self, SEL selector, id orig
 		//the logging module starts out writing errors and warnings; the saved settings take over here
 		NVLogSetEnabled([defaults boolForKey:LogErrorsAndWarningsKey], [defaults boolForKey:LogAllDiagnosticMessagesKey]);
 		[self _upgradeLegacyFontSizesIfNeeded];
+		NVMigrateColorScheme(defaults);
 	}
 	return self;
 }

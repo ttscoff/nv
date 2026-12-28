@@ -7,6 +7,7 @@
 
 #import "ETScrollView.h"
 #import "NVThemeManager.h"
+#import "DefaultAppearance.h"
 
 @interface NVChromeMarginView : NSView
 @end
@@ -78,6 +79,13 @@
         pane = [(id)[self documentView] backgroundColor];
     NSColor *chrome = NVWindowChromeColor();
     BOOL lightChrome = !chrome || NVThemeColorIsLight(chrome);
+    if (pane && ![[NVThemeManager sharedManager] currentEditorTheme] &&
+        !NVDefaultColorSchemeFollowsSystem([[NSUserDefaults standardUserDefaults] integerForKey:@"ColorScheme"])) {
+        NSRect clip = [[self contentView] frame];
+        NSScroller *scroller = [self verticalScroller];
+        if (NSMaxX(clip) >= NSMaxX([self bounds]) - 1.0 || (scroller && NSMinX([scroller frame]) < NSMaxX(clip) - 1.0))
+            lightChrome = NVThemeColorIsLight(pane);
+    }
     // Style the scroll view, not the scroller. Setting the scroller's knob style or
     // appearance makes AppKit leave the previous knob painted in the track.
     NSScrollerKnobStyle knobStyle = lightChrome ? NSScrollerKnobStyleDark : NSScrollerKnobStyleLight;

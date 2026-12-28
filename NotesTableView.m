@@ -31,6 +31,7 @@
 #import "HeaderViewWithMenu.h"
 #import "NSString_NV.h"
 #import "NVThemeManager.h"
+#import "DefaultAppearance.h"
 #import "NotesTableHeaderCell.h"
 #import "LinkingEditor.h"
 #import "AppController.h"
@@ -1134,7 +1135,7 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 	if (!attrs)
 		attrs = [[NSMutableDictionary alloc] init];
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
-	NSColor *windowBG = [theme windowBackgroundColor];
+	NSColor *windowBG = theme ? [theme windowBackgroundColor] : NVDefaultFixedBackgroundColor([NSUserDefaults standardUserDefaults]);
 	BOOL dark = NVFieldEditorContrastIsDark(windowBG);
 	NSColor *textColor = [NSColor blackColor];
 	if (dark) {
@@ -1231,9 +1232,10 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 	if (applying || ![editor isKindOfClass:[NSTextView class]])
 		return;
 	applying = YES;
-	/* A theme window background decides this field. Default follows the system appearance, not a window appearance applyWindowChrome may not have updated yet. */
+	/* A theme window background or a fixed Default background decides this field.
+	   Otherwise Default follows the system appearance, not a window appearance applyWindowChrome may not have updated yet. */
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
-	NSColor *windowBG = [theme windowBackgroundColor];
+	NSColor *windowBG = theme ? [theme windowBackgroundColor] : NVDefaultFixedBackgroundColor([NSUserDefaults standardUserDefaults]);
 	BOOL dark = NVFieldEditorContrastIsDark(windowBG);
 	NSColor *textColor = [NSColor blackColor];
 	if (dark) {
@@ -1261,6 +1263,8 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 	[selected setObject:textColor forKey:NSForegroundColorAttributeName];
 	if (dark)
 		[selected setObject:[NSColor colorWithCalibratedWhite:1.0 alpha:0.22] forKey:NSBackgroundColorAttributeName];
+	else if (!theme && windowBG)
+		[selected setObject:NVColorResolvedInAppearance([NSColor selectedTextBackgroundColor], [NSAppearance appearanceNamed:NSAppearanceNameAqua]) forKey:NSBackgroundColorAttributeName];
 	[editor setSelectedTextAttributes:selected];
 	[selected release];
 	applying = NO;
@@ -1742,11 +1746,14 @@ enum { kNext_Tag = 'j', kPrev_Tag = 'k' };
 	}
 	/* Dark Mode's inactive selection is a dark bar. On a light list that leaves dark text on it. */
 	BOOL focused = [[self window] firstResponder] == self || [self currentEditor] != nil || nvTokenField != nil;
-	if (focused || ![self usesLightRowBackground]) {
+	BOOL lightRow = [self usesLightRowBackground];
+	/* A dark custom list in Light Mode needs the matching dark inactive bar. */
+	BOOL darkOnLightSystem = !lightRow && !NVSystemAppearanceIsDark() && ![[NVThemeManager sharedManager] currentEditorTheme];
+	if (focused || (!lightRow && !darkOnLightSystem)) {
 		[super highlightSelectionInClipRect:clipRect];
 		return;
 	}
-	NSColor *fill = [[self backgroundColor] blendedColorWithFraction:0.16f ofColor:[NSColor blackColor]];
+	NSColor *fill = [[self backgroundColor] blendedColorWithFraction:0.16f ofColor:(lightRow ? [NSColor blackColor] : [NSColor whiteColor])];
 	[fill setFill];
 	NSIndexSet *rows = [self selectedRowIndexes];
 	NSUInteger row = [rows firstIndex];

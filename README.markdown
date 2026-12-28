@@ -48,7 +48,7 @@ Those files are the **Default** preview. A preview theme, below, replaces them f
 
 Themes are chosen in **Settings → Fonts & Colors**. There is a menu for the editor and a menu for the preview, plus **Import…** and **Open Themes Folder**.
 
-**Default** uses the system text color and text background for the note editor and the notes list, so those follow light and dark mode, and leaves the preview on `template.html` / `custom.css`. Pick a named theme to override that. An editor theme restyles the note editor (background, text, caret, selection, and Markdown syntax colors) and the notes list. List colors come from the theme's `tableView`, `tableViewHighlighted`, and `tableViewInactive` keys, then from the theme's window background and foreground. The note body keeps the `textView` colors when those differ.
+**Default** uses the system text color and text background for the note editor and the notes list, so those follow light and dark mode, and leaves the preview on `template.html` / `custom.css`. Changing **Foreground Text** or **Background** in Settings switches Default to those custom colors, which stay the same in light and dark mode. **Use System Colors** goes back to following the system. Those two color wells are disabled while a named editor theme is selected. Pick a named theme to override that. An editor theme restyles the note editor (background, text, caret, selection, and Markdown syntax colors) and the notes list. List colors come from the theme's `tableView`, `tableViewHighlighted`, and `tableViewInactive` keys, then from the theme's window background and foreground. The note body keeps the `textView` colors when those differ.
 
 Themes are stored in:
 

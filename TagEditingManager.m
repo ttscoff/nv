@@ -8,6 +8,7 @@
 #import "NSString_NV.h"
 #import "NVTheme.h"
 #import "NVThemeManager.h"
+#import "DefaultAppearance.h"
 #import "LabelsListController.h"
 #import <objc/runtime.h>
 
@@ -150,9 +151,10 @@ static void NVApplyTagFieldChrome(NSTokenField *field) {
 	if (!field)
 		return;
 	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
-	NSColor *windowBG = [theme windowBackgroundColor];
+	NSColor *windowBG = theme ? [theme windowBackgroundColor] : NVDefaultFixedBackgroundColor([NSUserDefaults standardUserDefaults]);
 	BOOL dark = NVFieldEditorContrastIsDark(windowBG);
 	NSAppearance *appearance = [NSAppearance appearanceNamed:(dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
+	[field setAppearance:(!theme && windowBG) ? appearance : nil];
 	[field setDrawsBackground:YES];
 	[field setBezeled:YES];
 	if (dark) {

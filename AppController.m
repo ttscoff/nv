@@ -3969,7 +3969,7 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
 
 - (void)updateColorScheme{
     /* Paint paths below still read the cached ivars. Default has no editor
-       theme, so refresh those caches from the appearance-aware getters.
+       theme, so refresh those caches from the scheme-aware getters.
        A named theme must reload the saved Color Scheme first: Default may
        have stored the system colors in those same ivars. */
     if ([[NVThemeManager sharedManager] currentEditorTheme]) {
@@ -3978,6 +3978,7 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
         [self setForegrndColor:[self foregrndColor]];
         [self setBackgrndColor:[self backgrndColor]];
     }
+    [[GlobalPrefs defaultPrefs] invalidateNoteBodyParagraphStyle];
     if (!IsLionOrLater) {        
         [window setBackgroundColor:backgrndColor];
         [dualFieldView setBackgroundColor:backgrndColor];
@@ -4000,6 +4001,7 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
     [self refreshListEditorDivider];
     [notesTableView nv_refreshTagFieldChrome];
     [tagEditor refreshChrome];
+    [[NSNotificationCenter defaultCenter] postNotificationName:NVColorSchemeDidChangeNotification object:self];
 }
 
 - (void)updateWordCounterChrome {
@@ -4018,10 +4020,10 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
 
 - (void)updateFieldAttributes{
     if (!foregrndColor) {
-        foregrndColor = [self foregrndColor];
+        [self setForegrndColor:[self foregrndColor]];
     }
     if (!backgrndColor) {
-        backgrndColor = [self backgrndColor];
+        [self setBackgrndColor:[self backgrndColor]];
     }
     if (fieldAttributes) {
         [fieldAttributes release];
@@ -4052,8 +4054,12 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
     }
     
     - (NSColor *)backgrndColor {
-        if (![[NVThemeManager sharedManager] currentEditorTheme])
-            return NVAppearanceTextBackgroundColor([NSApp effectiveAppearance]);
+        if (![[NVThemeManager sharedManager] currentEditorTheme]) {
+            GlobalPrefs *prefs = [GlobalPrefs defaultPrefs];
+            NSInteger scheme = [[NSUserDefaults standardUserDefaults] integerForKey:@"ColorScheme"];
+            NSColor *custom = scheme == 2 ? [prefs backgroundTextColor] : nil;
+            return NVDefaultTextBackgroundColor(scheme, custom, [NSApp effectiveAppearance]);
+        }
         if (!backgrndColor) {
             NSColor *theColor;
             if (!userScheme) {
@@ -4080,8 +4086,12 @@ static NSUInteger NVListPreviewStart(NSAttributedString *text) {
     }
     
     - (NSColor *)foregrndColor {
-        if (![[NVThemeManager sharedManager] currentEditorTheme])
-            return NVAppearanceTextColor([NSApp effectiveAppearance]);
+        if (![[NVThemeManager sharedManager] currentEditorTheme]) {
+            GlobalPrefs *prefs = [GlobalPrefs defaultPrefs];
+            NSInteger scheme = [[NSUserDefaults standardUserDefaults] integerForKey:@"ColorScheme"];
+            NSColor *custom = scheme == 2 ? [prefs foregroundTextColor] : nil;
+            return NVDefaultTextColor(scheme, custom, [NSApp effectiveAppearance]);
+        }
         if (!foregrndColor) {
             NSColor *theColor = [NSColor blackColor];
             if (!userScheme) {
@@ -4354,10 +4364,10 @@ static BOOL NVViewIsInFindBar(NSView *view) {
                 [self updateFieldAttributes];
             }else{
                 if (!foregrndColor) {
-                    foregrndColor = [self foregrndColor];
+                    [self setForegrndColor:[self foregrndColor]];
                 }
                 if (!backgrndColor) {
-                    backgrndColor = [self backgrndColor];
+                    [self setBackgrndColor:[self backgrndColor]];
                 }
                 [theFieldEditor setDrawsBackground:NO];
                 // [theFieldEditor setBackgroundColor:backgrndColor];

@@ -24,6 +24,8 @@
 #import "BufferUtils.h"
 #import "NVThemeManager.h"
 #import "NoteLineHeight.h"
+#import "NVTheme.h"
+#import "DefaultAppearance.h"
 
 @interface PrefsWindowController () <NSTableViewDataSource, NSTableViewDelegate>
 {
@@ -63,6 +65,7 @@
 		}
 	}
 	[checkSpellingButton setState:[prefsController checkSpellingAsYouType]];
+	[self syncColorControls];
 	if (![window isVisible])
 		[window center];
 	
@@ -982,11 +985,137 @@ static void NVStyleFontSampleField(NSTextField *field) {
 	[[NVThemeManager sharedManager] openThemesFolder];
 }
 
+- (void)addSystemColorsControl {
+	if (!fontsColorsView || !backgroundColorWell || [fontsColorsView viewWithTag:7330])
+		return;
+	NSRect wellFrame = [backgroundColorWell frame];
+	NSTextField *hint = nil;
+	for (NSView *subview in [fontsColorsView subviews]) {
+		if (![subview isKindOfClass:[NSTextField class]] || [[(NSTextField *)subview cell] isEditable])
+			continue;
+		CGFloat gap = NSMinY(wellFrame) - NSMaxY([subview frame]);
+		if (gap >= -2.0 && gap < 16.0 && NSWidth([subview frame]) > 200.0) {
+			hint = (NSTextField *)subview;
+			break;
+		}
+	}
+	[hint setHidden:YES];
+
+	CGFloat shift = 12.0;
+	NSArray *subviews = [[fontsColorsView subviews] copy];
+	NSMutableArray *savedMasks = [[NSMutableArray alloc] initWithCapacity:[subviews count]];
+	for (NSView *subview in subviews) {
+		[savedMasks addObject:[NSNumber numberWithUnsignedInteger:[subview autoresizingMask]]];
+		[subview setAutoresizingMask:NSViewNotSizable];
+	}
+	for (NSView *subview in subviews) {
+		NSRect frame = [subview frame];
+		if (NSMaxY(frame) > NSMinY(wellFrame) + 1.0)
+			frame.origin.y += shift;
+		[subview setFrame:frame];
+	}
+	NSRect viewFrame = [fontsColorsView frame];
+	viewFrame.size.height += shift;
+	[fontsColorsView setFrame:viewFrame];
+	NSUInteger maskIndex = 0;
+	for (NSView *subview in subviews)
+		[subview setAutoresizingMask:[[savedMasks objectAtIndex:maskIndex++] unsignedIntegerValue]];
+	[savedMasks release];
+	[subviews release];
+
+	wellFrame = [backgroundColorWell frame];
+	NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
+	[button setTag:7330];
+	[button setButtonType:NSButtonTypeMomentaryPushIn];
+	[button setBezelStyle:NSBezelStyleRounded];
+	[[button cell] setControlSize:NSControlSizeSmall];
+	[button setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
+	[button setTitle:NSLocalizedString(@"Use System Colors", @"restore system light and dark colors button")];
+	[button setToolTip:NSLocalizedString(@"Follow the macOS light and dark appearance", @"restore system colors tooltip")];
+	[button setTarget:self];
+	[button setAction:@selector(useSystemColors:)];
+	[button sizeToFit];
+	NSRect frame = [button frame];
+	frame.size.width += 12.0;
+	frame.origin.x = NSMaxX(wellFrame) - frame.size.width;
+	frame.origin.y = NSMinY(wellFrame) - frame.size.height - 4.0;
+	[button setFrame:frame];
+	[button setAutoresizingMask:[backgroundColorWell autoresizingMask]];
+	[fontsColorsView addSubview:button];
+	[button release];
+}
+
+- (void)syncColorControls {
+	if (!foregroundColorWell || !backgroundColorWell)
+		return;
+	AppController *app = (AppController *)[NSApp delegate];
+	NVEditorTheme *theme = [[NVThemeManager sharedManager] currentEditorTheme];
+	NSInteger scheme = [[NSUserDefaults standardUserDefaults] integerForKey:@"ColorScheme"];
+	NSColor *foreground = [app foregrndColor];
+	NSColor *background = [app backgrndColor];
+	if (theme) {
+		foreground = [theme editorForegroundColor] ?: foreground;
+		background = [theme editorBackgroundColor] ?: background;
+	}
+	if (theme) {
+		[foregroundColorWell deactivate];
+		[backgroundColorWell deactivate];
+	}
+	if (foreground && !NVDefaultColorsMatch([foregroundColorWell color], foreground))
+		[foregroundColorWell setColor:foreground];
+	if (background && !NVDefaultColorsMatch([backgroundColorWell color], background))
+		[backgroundColorWell setColor:background];
+	[foregroundColorWell setEnabled:theme == nil];
+	[backgroundColorWell setEnabled:theme == nil];
+	NSString *tip = theme ? NSLocalizedString(@"The selected editor theme sets this color", @"disabled color well tooltip") : nil;
+	[foregroundColorWell setToolTip:tip];
+	[backgroundColorWell setToolTip:tip];
+	NSButton *button = (NSButton *)[fontsColorsView viewWithTag:7330];
+	[button setEnabled:theme == nil && !NVDefaultColorSchemeFollowsSystem(scheme)];
+}
+
+- (void)colorSchemeDidChange:(NSNotification *)note {
+	[self syncColorControls];
+}
+
+- (IBAction)useSystemColors:(id)sender {
+	[foregroundColorWell deactivate];
+	[backgroundColorWell deactivate];
+	[(AppController *)[NSApp delegate] setBWColorScheme:self];
+	[self syncColorControls];
+}
+
+/* Returns NO when the well only reports the color already on screen. */
+- (BOOL)prepareCustomColor:(NSColor *)color background:(BOOL)isBackground {
+	if ([[NVThemeManager sharedManager] currentEditorTheme])
+		return NO;
+	NSInteger scheme = [[NSUserDefaults standardUserDefaults] integerForKey:@"ColorScheme"];
+	if (scheme == 2)
+		return YES;
+	NSAppearance *appearance = [NSApp effectiveAppearance];
+	NSColor *shownForeground = NVDefaultTextColor(scheme, nil, appearance);
+	NSColor *shownBackground = NVDefaultTextBackgroundColor(scheme, nil, appearance);
+	if (NVDefaultColorsMatch(color, isBackground ? shownBackground : shownForeground))
+		return NO;
+	if (NVCustomColorsAreFactoryDefaults([prefsController foregroundTextColor], [prefsController backgroundTextColor])) {
+		/* Keep the untouched color as it looks now. Passing prefsController skips the change callbacks. */
+		if (isBackground)
+			[prefsController setForegroundTextColor:shownForeground sender:prefsController];
+		else
+			[prefsController setBackgroundTextColor:shownBackground sender:prefsController];
+	}
+	return YES;
+}
+
 - (IBAction)changedBackgroundTextColorWell:(id)sender {
-	[prefsController setBackgroundTextColor:[backgroundColorWell color] sender:self];
+	NSColor *color = [backgroundColorWell color];
+	if ([self prepareCustomColor:color background:YES])
+		[prefsController setBackgroundTextColor:color sender:self];
 }
 - (IBAction)changedForegroundTextColorWell:(id)sender {
-	[prefsController setForegroundTextColor:[foregroundColorWell color] sender:self];
+	NSColor *color = [foregroundColorWell color];
+	if ([self prepareCustomColor:color background:NO])
+		[prefsController setForegroundTextColor:color sender:self];
 }
 - (IBAction)changedSearchHighlightColorWell:(id)sender {
 	[prefsController setSearchTermHighlightColor:[searchHighlightColorWell color] sender:self];
@@ -1312,6 +1441,7 @@ static void NVStyleFontSampleField(NSTextField *field) {
     [rtlButton setState:[prefsController rtl]];
     [self addListFontControls];
     [self addLineHeightControls];
+    [self addSystemColorsControl];
     [self addThemeControls];
     [self addMarkdownMarkerControls];
     [self addEnterInListControl];
@@ -1323,8 +1453,8 @@ static void NVStyleFontSampleField(NSTextField *field) {
 	[appShortcutField setStringValue:[[prefsController appActivationKeyCombo] description]];
 	[searchHighlightColorWell setColor:[prefsController searchTermHighlightColorRaw:YES]];
 	[highlightSearchTermsButton setState:[prefsController highlightSearchTerms]];
-	[foregroundColorWell setColor:[prefsController foregroundTextColor]];
-	[backgroundColorWell setColor:[prefsController backgroundTextColor]];
+	[[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(colorSchemeDidChange:) name:NVColorSchemeDidChangeNotification object:nil];
+	[self syncColorControls];
     [maxWidthSlider setDoubleValue:[[NSUserDefaults standardUserDefaults] doubleForKey:@"NoteBodyMaxWidth"]];
 	//for elasticthreads' hide dock icon option, check if OS compatible
 	if (IsSnowLeopardOrLater) {

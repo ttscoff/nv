@@ -400,7 +400,7 @@ CA
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Farb-Schemata" id="1163">
                                     <items>
-                                        <menuItem title="Schwarz-weiß" state="on" alternate="YES" keyEquivalent="A" id="1164">
+                                        <menuItem title="System" state="on" alternate="YES" keyEquivalent="A" id="1164">
                                             <connections>
                                                 <action selector="setBWColorScheme:" target="213" id="1168"/>
                                             </connections>
@@ -1001,7 +1001,7 @@ CA
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Farb-Schemata" id="1142">
                         <items>
-                            <menuItem title="Schwarz-weiß" state="on" alternate="YES" keyEquivalent="A" id="1145">
+                            <menuItem title="System" state="on" alternate="YES" keyEquivalent="A" id="1145">
                                 <connections>
                                     <action selector="setBWColorScheme:" target="213" id="1173"/>
                                 </connections>

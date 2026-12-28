@@ -397,7 +397,7 @@ CA
                                 <modifierMask key="keyEquivalentModifierMask"/>
                                 <menu key="submenu" title="Color Schemes" id="1204">
                                     <items>
-                                        <menuItem title="B/W" state="on" alternate="YES" keyEquivalent="A" id="1205">
+                                        <menuItem title="Sistema" state="on" alternate="YES" keyEquivalent="A" id="1205">
                                             <connections>
                                                 <action selector="setBWColorScheme:" target="213" id="1211"/>
                                             </connections>
@@ -998,7 +998,7 @@ CA
                     <modifierMask key="keyEquivalentModifierMask"/>
                     <menu key="submenu" title="Color Schemes" id="1141">
                         <items>
-                            <menuItem title="B/W" state="on" alternate="YES" keyEquivalent="A" id="1144">
+                            <menuItem title="Sistema" state="on" alternate="YES" keyEquivalent="A" id="1144">
                                 <connections>
                                     <action selector="setBWColorScheme:" target="213" id="1178"/>
                                 </connections>
